@@ -2952,51 +2952,50 @@ function drawIsoSoldierSprite(ctx, sx, sy, w, h, unit, isSelected, coverLevel = 
   const isFiring = Boolean(animState?.isFiring);
   const recoil = animState?.recoil || 0;
   const nowSec = performance.now() * 0.001;
-  const breath = (!isMoving && !isFiring && !isDown) ? Math.sin(nowSec * 2.4 + (unit.x + unit.y)) * 1.15 : 0;
+  const breath = (!isMoving && !isFiring && !isDown) ? Math.sin(nowSec * 2.5 + (unit.x * 1.7 + unit.y)) * 1.25 : 0;
 
-  // Sombra projetada suave + sombra de contacto sob as botas
+  // Sombra elíptica projetada no solo + oclusão sob os pés
   ctx.save();
   ctx.beginPath();
-  ctx.ellipse(sx + w * 0.16, sy + h * 0.10, w * 0.38 * prof.bulk, h * 0.26, -0.24, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(0, 0, 0, 0.42)";
+  ctx.ellipse(sx + w * 0.22, sy + h * 0.12, w * 0.42 * prof.bulk, h * 0.26, -0.22, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(0, 0, 0, 0.46)";
   ctx.fill();
 
   ctx.beginPath();
-  ctx.ellipse(sx, sy + h * 0.02, w * 0.26 * prof.bulk, h * 0.16, 0, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(0, 0, 0, 0.62)";
+  ctx.ellipse(sx, sy + h * 0.015, w * 0.30 * prof.bulk, h * 0.16, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(0, 0, 0, 0.72)";
   ctx.fill();
   ctx.restore();
 
   if (isSelected && !isDown) {
-    drawTacticalCornerBrackets(ctx, sx, sy, w * 0.98, h * 0.98, prof.accent || "#4ef2a1", 2.0);
+    drawTacticalCornerBrackets(ctx, sx, sy, w * 1.02, h * 1.02, prof.accent || "#4ef2a1", 2.1);
   }
   if (coverLevel > 0 && !isDown && (isSelected || isMoving || isFiring || unit.crouched || unit.hunker)) {
-    drawCoverShieldBadge(ctx, sx + w * 0.30, sy - 7, coverLevel, isSelected);
+    drawCoverShieldBadge(ctx, sx + w * 0.32, sy - 8, coverLevel, isSelected);
   }
 
-  const crouchOffset = (unit.crouched || unit.hunker) ? 5.6 : 0;
-  const sprintTilt = isMoving ? (unit.crouched ? 0.06 : 0.14) * dirX : prof.lean * dirX;
-  const bobOffset = isMoving ? Math.abs(Math.sin(stridePhase)) * (unit.crouched ? 1.9 : 3.6) : 0;
-  const scaleU = Math.max(1.06, w / 36) * prof.bulk;
-  const bodyH = Math.round(22 * scaleU);
-  const headR = Math.max(4.6, 5.1 * scaleU);
-  const footY = sy - 1;
+  const crouchOffset = (unit.crouched || unit.hunker) ? 6.0 : 0;
+  const sprintTilt = isMoving ? (unit.crouched ? 0.07 : 0.15) * dirX : prof.lean * dirX;
+  const bobOffset = isMoving ? Math.abs(Math.sin(stridePhase)) * (unit.crouched ? 2.1 : 3.9) : 0;
+  const scaleU = Math.max(1.12, w / 34) * prof.bulk;
+  const bodyH = Math.round(24 * scaleU);
+  const headR = Math.max(5.0, 5.4 * scaleU);
+  const footY = sy;
   const hipY = footY - bodyH * 0.40 + crouchOffset * 0.55 - bobOffset * 0.35;
-  const shoulderY = footY - bodyH * 0.88 + crouchOffset - bobOffset + breath;
-  const headY = shoulderY - headR - 1.5;
+  const shoulderY = footY - bodyH * 0.89 + crouchOffset - bobOffset + breath;
+  const headY = shoulderY - headR - 1.6;
 
   if (isDown) {
-    // Animação de queda quando eliminado
     ctx.save();
     ctx.translate(sx, sy - 2);
     ctx.rotate(dirX * 1.25);
     ctx.fillStyle = prof.uniform;
     ctx.strokeStyle = "#94a3b8";
-    ctx.lineWidth = 1.2;
-    ctx.fillRect(-10 * scaleU, -3 * scaleU, 20 * scaleU, 6 * scaleU);
-    ctx.strokeRect(-10 * scaleU, -3 * scaleU, 20 * scaleU, 6 * scaleU);
+    ctx.lineWidth = 1.3;
+    ctx.fillRect(-11 * scaleU, -3.2 * scaleU, 22 * scaleU, 6.4 * scaleU);
+    ctx.strokeRect(-11 * scaleU, -3.2 * scaleU, 22 * scaleU, 6.4 * scaleU);
     ctx.beginPath();
-    ctx.arc(12 * scaleU, 0, headR * 0.9, 0, Math.PI * 2);
+    ctx.arc(13 * scaleU, 0, headR * 0.92, 0, Math.PI * 2);
     ctx.fillStyle = prof.helmet;
     ctx.fill();
     ctx.restore();
@@ -3004,241 +3003,327 @@ function drawIsoSoldierSprite(ctx, sx, sy, w, h, unit, isSelected, coverLevel = 
   }
 
   ctx.save();
-  // Inclinação subtil do corpo na corrida/avanço
   ctx.translate(sx, hipY);
   ctx.rotate(sprintTilt);
   ctx.translate(-sx, -hipY);
 
-  const swing = isMoving ? Math.sin(stridePhase) * 5.8 * scaleU : 0;
+  const swing = isMoving ? Math.sin(stridePhase) * 6.2 * scaleU : 0;
 
-  // 1. Mochila militar e arma secundária/reserva às costas
-  const packX = sx - dirX * (6.8 * scaleU);
+  // 1. Mochila tática volumétrica + antena/cilindro lateral
+  const packX = sx - dirX * (7.2 * scaleU);
+  const packW = 6.2 * scaleU;
+  const packH = bodyH * 0.50;
   ctx.fillStyle = prof.pack;
-  ctx.strokeStyle = "#64748b";
-  ctx.lineWidth = 1.1;
+  ctx.strokeStyle = "#0b1118";
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.roundRect ? ctx.roundRect(packX - 2.8 * scaleU, shoulderY + 0.5, 5.6 * scaleU, bodyH * 0.48, 2) : ctx.rect(packX - 2.8 * scaleU, shoulderY + 0.5, 5.6 * scaleU, bodyH * 0.48);
+  ctx.roundRect ? ctx.roundRect(packX - packW * 0.5, shoulderY + 0.5, packW, packH, 2.2) : ctx.rect(packX - packW * 0.5, shoulderY + 0.5, packW, packH);
   ctx.fill();
   ctx.stroke();
 
-  // Silhueta de arma transportada às costas quando não em modo de tiro
-  if (!isFiring) {
-    ctx.strokeStyle = "#475569";
-    ctx.lineWidth = 2.0 * scaleU;
-    ctx.beginPath();
-    ctx.moveTo(packX - dirX * 1.5 * scaleU, shoulderY - 2.5 * scaleU);
-    ctx.lineTo(packX + dirX * 2.5 * scaleU, shoulderY + bodyH * 0.52);
-    ctx.stroke();
-  }
+  // Faixa iluminada na mochila
+  ctx.fillStyle = prof.accent || "#4ef2a1";
+  ctx.fillRect(packX - packW * 0.32, shoulderY + 2.2 * scaleU, packW * 0.64, 1.5 * scaleU);
 
-  // 2. Pernas articuladas + joelheiras + botas militares
-  const leftFootX = sx - 2.6 * scaleU + swing;
-  const leftFootY = footY - Math.max(0, Math.cos(stridePhase)) * (isMoving ? 2.4 * scaleU : 0);
-  const rightFootX = sx + 2.8 * scaleU - swing;
-  const rightFootY = footY - Math.max(0, -Math.cos(stridePhase)) * (isMoving ? 2.4 * scaleU : 0);
+  // Antena fina de comunicações
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.lineWidth = 1.2 * scaleU;
+  ctx.beginPath();
+  ctx.moveTo(packX - dirX * 1.6 * scaleU, shoulderY + 0.5);
+  ctx.lineTo(packX - dirX * 2.6 * scaleU, shoulderY - 9.5 * scaleU);
+  ctx.stroke();
 
-  ctx.strokeStyle = prof.uniform;
-  ctx.lineWidth = 3.5 * scaleU;
+  // 2. Pernas articuladas 2.5D com coxas, joelheiras e botas de combate
+  const leftFootX = sx - 2.8 * scaleU + swing;
+  const leftFootY = footY - Math.max(0, Math.cos(stridePhase)) * (isMoving ? 2.6 * scaleU : 0);
+  const rightFootX = sx + 3.0 * scaleU - swing;
+  const rightFootY = footY - Math.max(0, -Math.cos(stridePhase)) * (isMoving ? 2.6 * scaleU : 0);
+
+  // Contorno escuro das pernas para leitura nítida
+  ctx.strokeStyle = "#090d14";
+  ctx.lineWidth = 5.2 * scaleU;
   ctx.lineCap = "round";
   ctx.beginPath();
-  ctx.moveTo(sx - 2.2 * scaleU, hipY);
+  ctx.moveTo(sx - 2.3 * scaleU, hipY);
   ctx.lineTo(leftFootX, leftFootY);
-  ctx.moveTo(sx + 2.2 * scaleU, hipY);
+  ctx.moveTo(sx + 2.3 * scaleU, hipY);
   ctx.lineTo(rightFootX, rightFootY);
   ctx.stroke();
 
-  // Joelheiras táticas
+  // Preenchimento do fardamento nas pernas
+  ctx.strokeStyle = prof.uniform;
+  ctx.lineWidth = 3.4 * scaleU;
+  ctx.beginPath();
+  ctx.moveTo(sx - 2.3 * scaleU, hipY);
+  ctx.lineTo(leftFootX, leftFootY);
+  ctx.moveTo(sx + 2.3 * scaleU, hipY);
+  ctx.lineTo(rightFootX, rightFootY);
+  ctx.stroke();
+
+  // Joelheiras blindadas
   ctx.fillStyle = prof.armor;
-  ctx.fillRect(leftFootX - 1.6 * scaleU, (hipY + leftFootY) * 0.5 - 1.2 * scaleU, 3.2 * scaleU, 2.4 * scaleU);
-  ctx.fillRect(rightFootX - 1.6 * scaleU, (hipY + rightFootY) * 0.5 - 1.2 * scaleU, 3.2 * scaleU, 2.4 * scaleU);
+  ctx.strokeStyle = "#0f172a";
+  ctx.lineWidth = 1.0;
+  const lkX = (sx - 2.3 * scaleU + leftFootX) * 0.5;
+  const lkY = (hipY + leftFootY) * 0.5;
+  const rkX = (sx + 2.3 * scaleU + rightFootX) * 0.5;
+  const rkY = (hipY + rightFootY) * 0.5;
+  ctx.fillRect(lkX - 2.0 * scaleU, lkY - 1.5 * scaleU, 4.0 * scaleU, 3.0 * scaleU);
+  ctx.strokeRect(lkX - 2.0 * scaleU, lkY - 1.5 * scaleU, 4.0 * scaleU, 3.0 * scaleU);
+  ctx.fillRect(rkX - 2.0 * scaleU, rkY - 1.5 * scaleU, 4.0 * scaleU, 3.0 * scaleU);
+  ctx.strokeRect(rkX - 2.0 * scaleU, rkY - 1.5 * scaleU, 4.0 * scaleU, 3.0 * scaleU);
 
-  // Botas militares em contacto com o solo
-  ctx.fillStyle = "#1e293b";
+  // Botas articuladas apoiadas no chão
+  ctx.fillStyle = "#161d26";
   ctx.strokeStyle = "#94a3b8";
-  ctx.lineWidth = 0.9;
-  ctx.fillRect(leftFootX - 2.2 * scaleU, leftFootY - 2.5 * scaleU, 4.6 * scaleU, 2.8 * scaleU);
-  ctx.fillRect(rightFootX - 2.2 * scaleU, rightFootY - 2.5 * scaleU, 4.6 * scaleU, 2.8 * scaleU);
+  ctx.lineWidth = 1.0;
+  ctx.fillRect(leftFootX - 2.5 * scaleU, leftFootY - 3.0 * scaleU, 5.2 * scaleU, 3.0 * scaleU);
+  ctx.strokeRect(leftFootX - 2.5 * scaleU, leftFootY - 3.0 * scaleU, 5.2 * scaleU, 3.0 * scaleU);
+  ctx.fillRect(rightFootX - 2.5 * scaleU, rightFootY - 3.0 * scaleU, 5.2 * scaleU, 3.0 * scaleU);
+  ctx.strokeRect(rightFootX - 2.5 * scaleU, rightFootY - 3.0 * scaleU, 5.2 * scaleU, 3.0 * scaleU);
 
-  // 3. Tronco, colete balístico, placas de armadura e bolsas de equipamento
-  const rw = 13.8 * scaleU;
-  const rh = bodyH * 0.56;
+  // 3. Tronco com colete balístico, placas de blindagem, ombreiras e cinto tático
+  const rw = 15.2 * scaleU;
+  const rh = bodyH * 0.58;
   const rx = sx - rw * 0.5;
   const ry = shoulderY;
 
   ctx.fillStyle = isSelected ? prof.armor : prof.vest;
-  ctx.strokeStyle = isSelected ? (prof.accent || "#86efac") : "#cbd5e1";
-  ctx.lineWidth = 1.25;
+  ctx.strokeStyle = isSelected ? (prof.accent || "#4ef2a1") : "#090d14";
+  ctx.lineWidth = isSelected ? 1.8 : 1.5;
   ctx.beginPath();
-  ctx.roundRect ? ctx.roundRect(rx, ry, rw, rh, 3) : ctx.rect(rx, ry, rw, rh);
+  ctx.roundRect ? ctx.roundRect(rx, ry, rw, rh, 3.2) : ctx.rect(rx, ry, rw, rh);
   ctx.fill();
   ctx.stroke();
 
-  // Placa balística frontal e ombreiras de armadura
+  // Placa frontal/lateral de armadura com destaque metálico
   ctx.fillStyle = prof.armor;
-  ctx.fillRect(rx + 2.2 * scaleU, ry + 1.5 * scaleU, rw - 4.4 * scaleU, rh * 0.54);
+  ctx.fillRect(rx + 2.4 * scaleU, ry + 1.6 * scaleU, rw - 4.8 * scaleU, rh * 0.56);
+  ctx.strokeStyle = "rgba(226, 232, 240, 0.25)";
+  ctx.lineWidth = 0.9;
+  ctx.strokeRect(rx + 2.4 * scaleU, ry + 1.6 * scaleU, rw - 4.8 * scaleU, rh * 0.56);
 
-  // Cinto tático e bolsas de munição/equipamento
+  // Ombreiras táticas esculpidas (2.5D)
+  ctx.fillStyle = prof.armor;
+  ctx.strokeStyle = isSelected ? (prof.accent || "#cbd5e1") : "#0f172a";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.roundRect ? ctx.roundRect(rx - 2.2 * scaleU, ry - 0.5 * scaleU, 4.2 * scaleU, 5.2 * scaleU, 1.5) : ctx.rect(rx - 2.2 * scaleU, ry - 0.5 * scaleU, 4.2 * scaleU, 5.2 * scaleU);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.roundRect ? ctx.roundRect(rx + rw - 2.0 * scaleU, ry - 0.5 * scaleU, 4.2 * scaleU, 5.2 * scaleU, 1.5) : ctx.rect(rx + rw - 2.0 * scaleU, ry - 0.5 * scaleU, 4.2 * scaleU, 5.2 * scaleU);
+  ctx.fill();
+  ctx.stroke();
+
+  // Cinto utilitário e carregadores
   ctx.strokeStyle = "#eab308";
-  ctx.lineWidth = 1.3;
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
   ctx.moveTo(rx + 1.2, ry + rh * 0.80);
   ctx.lineTo(rx + rw - 1.2, ry + rh * 0.80);
   ctx.stroke();
 
   ctx.fillStyle = "#64748b";
-  ctx.fillRect(rx + 1.8 * scaleU, ry + rh * 0.66, 2.8 * scaleU, 3.2 * scaleU);
-  ctx.fillRect(rx + rw - 4.6 * scaleU, ry + rh * 0.66, 2.8 * scaleU, 3.2 * scaleU);
+  ctx.fillRect(rx + 1.8 * scaleU, ry + rh * 0.65, 3.0 * scaleU, 3.4 * scaleU);
+  ctx.fillRect(rx + rw - 4.8 * scaleU, ry + rh * 0.65, 3.0 * scaleU, 3.4 * scaleU);
 
-  // 4. Cabeça, capacete diferenciado por perfil e viseira tática
+  // 4. Cabeça, capacete de combate e viseira brilhante
   ctx.beginPath();
   ctx.arc(sx, headY, headR, 0, Math.PI * 2);
   ctx.fillStyle = isSelected ? (prof.helmet || "#cbd5e1") : prof.helmet;
   ctx.fill();
-  ctx.strokeStyle = isSelected ? (prof.accent || "#4ef2a1") : "#0f172a";
-  ctx.lineWidth = 1.25;
+  ctx.strokeStyle = isSelected ? (prof.accent || "#4ef2a1") : "#090d14";
+  ctx.lineWidth = 1.6;
   ctx.stroke();
 
   if (prof.helmetType === "heavy") {
-    // Proteção lateral reforçada no capacete pesado
-    ctx.strokeStyle = "#94a3b8";
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.arc(sx, headY, headR + 0.8, Math.PI * 0.15, Math.PI * 0.85);
+    ctx.arc(sx, headY, headR + 1.0, Math.PI * 0.12, Math.PI * 0.88);
     ctx.stroke();
   } else if (prof.helmetType === "medic") {
-    // Emblema discreto de apoio médico no capacete
     ctx.fillStyle = "#ef4444";
-    ctx.fillRect(sx - 1.6 * scaleU, headY - headR * 0.72, 3.2 * scaleU, 1.3 * scaleU);
+    ctx.fillRect(sx - 1.8 * scaleU, headY - headR * 0.74, 3.6 * scaleU, 1.5 * scaleU);
   }
 
-  // Viseira ótica orientada
+  // Viseira tática com brilho ótico
   ctx.fillStyle = prof.visor;
-  const visorW = headR * 0.94;
-  const visorX = dirX >= 0 ? sx - 0.4 * scaleU : sx - visorW + 0.4 * scaleU;
-  ctx.fillRect(visorX, headY - 1.6 * scaleU, visorW, 2.5 * scaleU);
+  const visorW = headR * 1.02;
+  const visorX = dirX >= 0 ? sx - 0.2 * scaleU : sx - visorW + 0.2 * scaleU;
+  ctx.fillRect(visorX, headY - 1.8 * scaleU, visorW, 2.8 * scaleU);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+  ctx.fillRect(visorX + 0.8 * scaleU, headY - 1.5 * scaleU, visorW * 0.45, 1.0 * scaleU);
 
-  // 5. Braços articulados + arma militar (espingarda, precisão, pesado ou pistola)
+  // 5. Braços e arma detalhada
   const armSwing = isMoving ? -swing * 0.65 : 0;
   const isAiming = Boolean(isFiring || unit.overwatch);
 
-  // Braço de apoio
-  ctx.strokeStyle = prof.uniform;
-  ctx.lineWidth = 2.8 * scaleU;
+  ctx.strokeStyle = "#090d14";
+  ctx.lineWidth = 4.2 * scaleU;
   ctx.beginPath();
   ctx.moveTo(sx - dirX * 2.5 * scaleU, shoulderY + 3.2 * scaleU);
-  ctx.lineTo(sx + dirX * (isAiming ? 6.5 * scaleU : 3.5 * scaleU + armSwing), shoulderY + (isAiming ? 4.2 * scaleU : 8.5 * scaleU));
+  ctx.lineTo(sx + dirX * (isAiming ? 6.8 * scaleU : 3.6 * scaleU + armSwing), shoulderY + (isAiming ? 4.2 * scaleU : 8.6 * scaleU));
+  ctx.stroke();
+
+  ctx.strokeStyle = prof.uniform;
+  ctx.lineWidth = 2.6 * scaleU;
+  ctx.beginPath();
+  ctx.moveTo(sx - dirX * 2.5 * scaleU, shoulderY + 3.2 * scaleU);
+  ctx.lineTo(sx + dirX * (isAiming ? 6.8 * scaleU : 3.6 * scaleU + armSwing), shoulderY + (isAiming ? 4.2 * scaleU : 8.6 * scaleU));
   ctx.stroke();
 
   drawDetailedWeapon(ctx, sx, shoulderY, dirX, scaleU, prof.weaponType, isAiming, recoil);
 
   ctx.restore();
 
-  // Indicador compacto apenas quando selecionado ou em combate ativo
+  // Indicador compacto apenas quando selecionado ou a disparar (sem poluir o mapa inteiro)
   if ((isSelected || isFiring) && !isDown) {
-    const barW = Math.max(28, Math.round(30 * scaleU));
-    const barH = 4.2;
+    const barW = Math.max(30, Math.round(32 * scaleU));
+    const barH = 4.5;
     const barX = sx - barW * 0.5;
-    const barY = headY - headR - 9;
+    const barY = headY - headR - 10;
     const ratio = Math.max(0, Math.min(1, unit.hp / Math.max(1, unit.maxHp)));
 
-    ctx.fillStyle = "rgba(2, 6, 12, 0.88)";
+    ctx.fillStyle = "rgba(2, 6, 12, 0.90)";
     ctx.fillRect(barX - 1, barY - 1, barW + 2, barH + 2);
     ctx.fillStyle = ratio > 0.5 ? "#22c55e" : ratio > 0.25 ? "#eab308" : "#ef4444";
     ctx.fillRect(barX, barY, barW * ratio, barH);
 
     ctx.fillStyle = "#f8fafc";
-    ctx.font = "bold 8.5px monospace";
+    ctx.font = "bold 9px monospace";
     ctx.textAlign = "center";
     ctx.fillText(`${unit.name.split(" ")[0]} ${unit.hp}`, sx, barY - 3);
   }
 }
 
 function drawIsoAlienSprite(ctx, sx, sy, w, h, enemy, isTargeted) {
-  // Sombra projetada no chão
+  const nowSec = performance.now() * 0.001;
+  const pulse = Math.sin(nowSec * 3.4 + (enemy.x * 1.3 + enemy.y)) * 1.1;
+
+  // Sombra projetada direcional + oclusão de contacto no solo
   ctx.save();
   ctx.beginPath();
-  ctx.ellipse(sx + w * 0.12, sy + h * 0.08, w * 0.34, h * 0.24, -0.3, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(0, 0, 0, 0.58)";
+  ctx.ellipse(sx + w * 0.16, sy + h * 0.10, w * 0.40, h * 0.26, -0.25, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(0, 0, 0, 0.52)";
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.ellipse(sx, sy + h * 0.015, w * 0.28, h * 0.15, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(0, 0, 0, 0.72)";
   ctx.fill();
   ctx.restore();
 
   if (isTargeted) {
-    drawIsoDiamond(ctx, sx, sy, w * 0.94, h * 0.94, "rgba(255, 209, 102, 0.25)", "#ffd166", 1.8);
+    drawIsoDiamond(ctx, sx, sy, w * 0.98, h * 0.98, "rgba(255, 209, 102, 0.25)", "#ffd166", 1.9);
   } else {
-    drawIsoDiamond(ctx, sx, sy, w * 0.68, h * 0.68, "rgba(239, 68, 68, 0.14)", "rgba(248, 113, 113, 0.5)", 1.0);
+    drawIsoDiamond(ctx, sx, sy, w * 0.72, h * 0.72, "rgba(239, 68, 68, 0.14)", "rgba(248, 113, 113, 0.55)", 1.1);
   }
 
   const isBig = enemy.archetypeId === "brute" || enemy.archetypeId === "overlord";
   const isPsycher = enemy.archetypeId === "psycher";
-  const scaleE = Math.max(0.85, w / 44) * (isBig ? 1.24 : 1.0);
-  const bodyH = Math.round(16 * scaleE);
-  const headR = Math.max(3.8, 4.5 * scaleE);
-  const footY = sy - 1;
+  const scaleE = Math.max(0.95, w / 40) * (isBig ? 1.28 : 1.04);
+  const bodyH = Math.round(19 * scaleE);
+  const headR = Math.max(4.4, 5.0 * scaleE);
+  const footY = sy;
   const hipY = footY - bodyH * 0.36;
-  const shoulderY = footY - bodyH * 0.86;
-  const headY = shoulderY - headR - 1.2;
+  const shoulderY = footY - bodyH * 0.88 + pulse * 0.5;
+  const headY = shoulderY - headR - 1.5;
 
-  // Aura psiónica para Psycher/Overlord
+  // Aura psiónica para Psycher / Overlord
   if (isPsycher || enemy.archetypeId === "overlord") {
+    const auraR = (13 + pulse * 1.4) * scaleE;
+    const grad = ctx.createRadialGradient(sx, shoulderY, 2, sx, shoulderY, auraR);
+    grad.addColorStop(0, "rgba(192, 132, 252, 0.32)");
+    grad.addColorStop(1, "rgba(168, 85, 247, 0)");
     ctx.beginPath();
-    ctx.arc(sx, shoulderY, 11 * scaleE, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(168, 85, 247, 0.18)";
+    ctx.arc(sx, shoulderY, auraR, 0, Math.PI * 2);
+    ctx.fillStyle = grad;
     ctx.fill();
   }
 
-  // Membros alienígenas articulados
-  ctx.strokeStyle = "#f87171";
-  ctx.lineWidth = (isBig ? 3.2 : 2.3) * scaleE;
+  // Pernas alienígenas articuladas com contorno escuro e garras/pés no solo
+  ctx.strokeStyle = "#090d14";
+  ctx.lineWidth = (isBig ? 4.8 : 3.6) * scaleE;
   ctx.lineCap = "round";
   ctx.beginPath();
-  ctx.moveTo(sx - 3.5 * scaleE, hipY);
-  ctx.lineTo(sx - 5.2 * scaleE, footY);
-  ctx.moveTo(sx + 3.5 * scaleE, hipY);
-  ctx.lineTo(sx + 5.2 * scaleE, footY);
+  ctx.moveTo(sx - 3.6 * scaleE, hipY);
+  ctx.lineTo(sx - 5.6 * scaleE, footY);
+  ctx.moveTo(sx + 3.6 * scaleE, hipY);
+  ctx.lineTo(sx + 5.6 * scaleE, footY);
   ctx.stroke();
 
-  // Carapaça Xeno
-  ctx.fillStyle = isBig ? "#7f1d1d" : isPsycher ? "#581c87" : "#991b1b";
-  ctx.strokeStyle = isTargeted ? "#fde047" : "#fca5a5";
-  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = isPsycher ? "#c084fc" : "#f87171";
+  ctx.lineWidth = (isBig ? 3.2 : 2.3) * scaleE;
   ctx.beginPath();
-  ctx.moveTo(sx, shoulderY - 2 * scaleE);
-  ctx.lineTo(sx + 7.5 * scaleE, hipY);
-  ctx.lineTo(sx, footY - 2);
-  ctx.lineTo(sx - 7.5 * scaleE, hipY);
+  ctx.moveTo(sx - 3.6 * scaleE, hipY);
+  ctx.lineTo(sx - 5.6 * scaleE, footY);
+  ctx.moveTo(sx + 3.6 * scaleE, hipY);
+  ctx.lineTo(sx + 5.6 * scaleE, footY);
+  ctx.stroke();
+
+  // Carapaça quitinosa 2.5D com espinhos e destaque de volume
+  ctx.fillStyle = isBig ? "#7f1d1d" : isPsycher ? "#581c87" : "#991b1b";
+  ctx.strokeStyle = isTargeted ? "#fde047" : "#090d14";
+  ctx.lineWidth = isTargeted ? 1.7 : 1.5;
+  ctx.beginPath();
+  ctx.moveTo(sx, shoulderY - 3.2 * scaleE);
+  ctx.lineTo(sx + 8.6 * scaleE, hipY - 1.5 * scaleE);
+  ctx.lineTo(sx, hipY + 3.5 * scaleE);
+  ctx.lineTo(sx - 8.6 * scaleE, hipY - 1.5 * scaleE);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  // Crânio alienígena alongado + olhos bioluminescentes
+  // Espinhos dorsais / ombreiras orgânicas
+  ctx.fillStyle = isPsycher ? "#a855f7" : "#dc2626";
+  ctx.beginPath();
+  ctx.moveTo(sx - 6.5 * scaleE, shoulderY + 1.0 * scaleE);
+  ctx.lineTo(sx - 10.5 * scaleE, shoulderY - 4.2 * scaleE);
+  ctx.lineTo(sx - 3.5 * scaleE, shoulderY - 1.0 * scaleE);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(sx + 6.5 * scaleE, shoulderY + 1.0 * scaleE);
+  ctx.lineTo(sx + 10.5 * scaleE, shoulderY - 4.2 * scaleE);
+  ctx.lineTo(sx + 3.5 * scaleE, shoulderY - 1.0 * scaleE);
+  ctx.closePath();
+  ctx.fill();
+
+  // Cabeça alienígena + olhos luminosos
   ctx.beginPath();
   ctx.arc(sx, headY, headR, 0, Math.PI * 2);
-  ctx.fillStyle = isPsycher ? "#c084fc" : "#ef4444";
+  ctx.fillStyle = isBig ? "#450a0a" : isPsycher ? "#3b0764" : "#7f1d1d";
   ctx.fill();
-  ctx.strokeStyle = "#fecaca";
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = isTargeted ? "#fde047" : "#fca5a5";
+  ctx.lineWidth = 1.3;
   ctx.stroke();
 
-  ctx.fillStyle = "#fef08a";
+  const eyeColor = isPsycher ? "#e879f9" : "#fef08a";
+  ctx.fillStyle = eyeColor;
   ctx.beginPath();
-  ctx.arc(sx - 2 * scaleE, headY - 0.5, 1.5 * scaleE, 0, Math.PI * 2);
-  ctx.arc(sx + 1.5 * scaleE, headY - 0.5, 1.3 * scaleE, 0, Math.PI * 2);
+  ctx.arc(sx - 2.1 * scaleE, headY - 0.6 * scaleE, 1.5 * scaleE, 0, Math.PI * 2);
+  ctx.arc(sx + 2.1 * scaleE, headY - 0.6 * scaleE, 1.5 * scaleE, 0, Math.PI * 2);
   ctx.fill();
 
+  // Barra de HP apenas quando o inimigo está selecionado/visado
   if (isTargeted) {
-    const barW = Math.max(28, Math.round(30 * scaleE));
-    const barH = 4.2;
+    const barW = Math.max(30, Math.round(32 * scaleE));
+    const barH = 4.5;
     const barX = sx - barW * 0.5;
-    const barY = headY - headR - 9;
+    const barY = headY - headR - 10;
     const ratio = Math.max(0, Math.min(1, enemy.hp / Math.max(1, enemy.maxHp)));
 
-    ctx.fillStyle = "rgba(2, 6, 12, 0.88)";
+    ctx.fillStyle = "rgba(2, 6, 12, 0.90)";
     ctx.fillRect(barX - 1, barY - 1, barW + 2, barH + 2);
     ctx.fillStyle = "#ef4444";
     ctx.fillRect(barX, barY, barW * ratio, barH);
 
     ctx.fillStyle = "#fde047";
-    ctx.font = "bold 8.5px monospace";
+    ctx.font = "bold 9px monospace";
     ctx.textAlign = "center";
     ctx.fillText(`${enemy.archetypeId.slice(0, 5).toUpperCase()} ${enemy.hp}`, sx, barY - 3);
   }
