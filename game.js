@@ -2364,6 +2364,76 @@ function drawContinuousTerrainBackdrop(ctx, battle, m) {
   ctx.fill();
 }
 
+// ===========================================================================
+// MÓDULO DE TILES MODULARES (RECORTE ISOMÉTRICO + FALLBACK PROCEDURAL)
+// ===========================================================================
+const GROUND_TILE_PATHS = {
+  mud: "assets/tiles/mud.png",
+  moss: "assets/tiles/moss.png",
+  path: "assets/tiles/path.png",
+  stone: "assets/tiles/stone.png"
+};
+
+const groundTileAssets = {
+  images: {},
+  loaded: {}
+};
+
+function initGroundTileAssets() {
+  Object.entries(GROUND_TILE_PATHS).forEach(([key, srcPath]) => {
+    const img = new Image();
+    groundTileAssets.loaded[key] = false;
+    img.onload = () => {
+      groundTileAssets.loaded[key] = true;
+      if (typeof state !== "undefined" && state && state.battle && typeof renderBattle === "function") {
+        renderBattle();
+      }
+    };
+    img.onerror = () => {
+      groundTileAssets.loaded[key] = false;
+    };
+    img.src = srcPath;
+    groundTileAssets.images[key] = img;
+  });
+}
+
+function resolveGroundTileKey(battle, gx, gy, surfaceType) {
+  const tileType = battle && battle.grid && battle.grid[gy] ? battle.grid[gy][gx] : 0;
+  if (surfaceType === "dirt_road" || surfaceType === "dirt_path") return "path";
+  if (surfaceType === "rock_ridge" || tileType === 2) return "stone";
+  if (surfaceType === "forest_ground") return "moss";
+  if (surfaceType === "tactical_earth" || tileType === 4) return "mud";
+  if (surfaceType === "asphalt_road" || surfaceType === "concrete_sidewalk" || surfaceType === "industrial_yard") return null;
+  return "moss";
+}
+
+function drawClippedGroundTile(ctx, sx, sy, w, h, fallbackColor, tileKey) {
+  const hw = w * 0.5;
+  const hh = h * 0.5;
+  const img = tileKey ? groundTileAssets.images[tileKey] : null;
+  const isReady = Boolean(tileKey && groundTileAssets.loaded[tileKey] && img && img.complete && img.naturalWidth > 0);
+
+  if (!isReady) {
+    drawIsoDiamond(ctx, sx, sy, w + 2.2, h + 1.4, fallbackColor, null, 0);
+    return false;
+  }
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(sx, sy - hh);
+  ctx.lineTo(sx + hw + 1.1, sy);
+  ctx.lineTo(sx, sy + hh + 0.7);
+  ctx.lineTo(sx - hw - 1.1, sy);
+  ctx.closePath();
+  ctx.clip();
+
+  const drawW = w * 1.18;
+  const drawH = h * 2.15;
+  ctx.drawImage(img, sx - drawW * 0.5, sy - drawH * 0.52, drawW, drawH);
+  ctx.restore();
+  return true;
+}
+
 function drawIsoTerrainColumn(ctx, sx, sy, w, h, elev, surfaceType, gx, gy, canMoveHere, isMoveMode, smokeHere, coverAtMoveTile) {
   const hw = w * 0.5;
   const hh = h * 0.5;
@@ -2406,9 +2476,11 @@ function drawIsoTerrainColumn(ctx, sx, sy, w, h, elev, surfaceType, gx, gy, canM
   const pair = palette[surfaceType] || palette.tactical_earth;
   const baseFill = pair[hash % pair.length];
 
-  drawIsoDiamond(ctx, sx, sy, w + 2.2, h + 1.4, baseFill, null, 0);
+  const tileKey = resolveGroundTileKey(state.battle, gx, gy, surfaceType);
+  const drewSpriteTile = drawClippedGroundTile(ctx, sx, sy, w, h, baseFill, tileKey);
 
-  // Texturas e detalhes realistas de terreno, estradas e vegetação
+  // Texturas e detalhes realistas de terreno (usados como fallback ou em pisos urbanos sem sprite)
+  if (!drewSpriteTile) {
   if (surfaceType === "asphalt_road") {
     ctx.strokeStyle = "rgba(15, 23, 42, 0.5)";
     ctx.lineWidth = 1.1;
@@ -2458,6 +2530,8 @@ function drawIsoTerrainColumn(ctx, sx, sy, w, h, elev, surfaceType, gx, gy, canM
     ctx.beginPath();
     ctx.arc(sx + 3, sy + 1, 1.8, 0, Math.PI * 2);
     ctx.fill();
+  }
+
   }
 
   // Perspetiva atmosférica e iluminação direcional suave do topo-esquerdo para baixo-direito
@@ -5281,6 +5355,7 @@ function ensureGlobalResponsiveShell() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  initGroundTileAssets();
   ensureGlobalResponsiveShell();
   let resizeTimer = null;
   const handleViewportChange = () => {
