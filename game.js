@@ -2365,46 +2365,117 @@ function drawContinuousTerrainBackdrop(ctx, battle, m) {
 }
 
 // ===========================================================================
-// MÓDULO DE TILES MODULARES (RECORTE ISOMÉTRICO + FALLBACK PROCEDURAL)
+// MÓDULO DE TILES MODULARES OPERATION ZERO (ASSETS REAIS + VARIAÇÃO + FALLBACK)
 // ===========================================================================
 const GROUND_TILE_PATHS = {
-  mud: "assets/tiles/mud.png",
-  moss: "assets/tiles/moss.png",
-  path: "assets/tiles/path.png",
-  stone: "assets/tiles/stone.png"
+  mud: "assets/tiles/04_wet_mud_top.png",
+  moss: "assets/tiles/01_grass_green_top.png",
+  mossDark: "assets/tiles/02_grass_dark_top.png",
+  grassStones: "assets/tiles/08_grass_stones_top.png",
+  dirt: "assets/tiles/03_dry_dirt_top.png",
+  path: "assets/tiles/17_road_straight_a_top.png",
+  stone: "assets/tiles/05_rocky_ground_top.png",
+  sand: "assets/tiles/06_sand_top.png"
 };
+
+// Guarda a localização do game.js enquanto currentScript ainda está disponível.
+// Isto evita que os caminhos dos tiles dependam exclusivamente do URL da página.
+const OZ_GAME_SCRIPT_URL = (() => {
+  const active = document.currentScript;
+  if (active && active.src) return active.src;
+  const scripts = Array.from(document.scripts || []);
+  const gameScript = scripts.reverse().find((item) => item.src && item.src.toLowerCase().includes("game.js"));
+  return gameScript ? gameScript.src : document.baseURI;
+})();
 
 const groundTileAssets = {
   images: {},
-  loaded: {}
+  loaded: {},
+  errors: {},
+  urls: {}
 };
+
+function getGroundTileCandidates(srcPath) {
+  const candidates = [];
+  const add = (value) => {
+    try {
+      const url = new URL(value, document.baseURI).href;
+      if (!candidates.includes(url)) candidates.push(url);
+    } catch (_) {}
+  };
+
+  // Primeiro tenta relativamente à página e depois relativamente ao game.js.
+  add(srcPath);
+  try {
+    add(new URL(srcPath, OZ_GAME_SCRIPT_URL).href);
+    const scriptDir = new URL(".", OZ_GAME_SCRIPT_URL);
+    add(new URL("../" + srcPath, scriptDir).href);
+  } catch (_) {}
+
+  return candidates;
+}
 
 function initGroundTileAssets() {
   Object.entries(GROUND_TILE_PATHS).forEach(([key, srcPath]) => {
     const img = new Image();
+    const candidates = getGroundTileCandidates(srcPath);
+    let candidateIndex = 0;
+
     groundTileAssets.loaded[key] = false;
+    groundTileAssets.errors[key] = [];
+    groundTileAssets.images[key] = img;
+
+    const tryNextPath = () => {
+      if (candidateIndex >= candidates.length) {
+        groundTileAssets.loaded[key] = false;
+        console.warn(
+          "[OPERATION ZERO] Tile não encontrado:",
+          key,
+          "| caminhos tentados:",
+          candidates
+        );
+        return;
+      }
+
+      const url = candidates[candidateIndex++];
+      img.src = url;
+    };
+
     img.onload = () => {
       groundTileAssets.loaded[key] = true;
+      groundTileAssets.urls[key] = img.currentSrc || img.src;
+      groundTileAssets.errors[key] = [];
+      console.info("[OPERATION ZERO] Tile carregado:", key, groundTileAssets.urls[key]);
+
       if (typeof state !== "undefined" && state && state.battle && typeof renderBattle === "function") {
         renderBattle();
       }
     };
+
     img.onerror = () => {
-      groundTileAssets.loaded[key] = false;
+      groundTileAssets.errors[key].push(img.src);
+      tryNextPath();
     };
-    img.src = srcPath;
-    groundTileAssets.images[key] = img;
+
+    tryNextPath();
   });
 }
 
 function resolveGroundTileKey(battle, gx, gy, surfaceType) {
   const tileType = battle && battle.grid && battle.grid[gy] ? battle.grid[gy][gx] : 0;
+  const variation = Math.abs((gx * 73 + gy * 37 + (gx ^ gy) * 13) % 4);
+
   if (surfaceType === "dirt_road" || surfaceType === "dirt_path") return "path";
   if (surfaceType === "rock_ridge" || tileType === 2) return "stone";
-  if (surfaceType === "forest_ground") return "moss";
-  if (surfaceType === "tactical_earth" || tileType === 4) return "mud";
+  if (surfaceType === "forest_ground") {
+    return ["moss", "mossDark", "grassStones", "moss"][variation];
+  }
+  if (surfaceType === "tactical_earth" || tileType === 4) {
+    return variation === 0 ? "mud" : "dirt";
+  }
+  if (surfaceType === "sand") return "sand";
   if (surfaceType === "asphalt_road" || surfaceType === "concrete_sidewalk" || surfaceType === "industrial_yard") return null;
-  return "moss";
+  return variation === 0 ? "grassStones" : "moss";
 }
 
 function drawClippedGroundTile(ctx, sx, sy, w, h, fallbackColor, tileKey) {
