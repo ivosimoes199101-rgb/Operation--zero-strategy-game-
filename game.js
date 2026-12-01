@@ -2368,14 +2368,15 @@ function drawContinuousTerrainBackdrop(ctx, battle, m) {
 // MÓDULO DE TILES MODULARES OPERATION ZERO (ASSETS REAIS + VARIAÇÃO + FALLBACK)
 // ===========================================================================
 const GROUND_TILE_PATHS = {
-  mud: "assets/tiles/04_wet_mud_top.png",
-  moss: "assets/tiles/01_grass_green_top.png",
-  mossDark: "assets/tiles/02_grass_dark_top.png",
-  grassStones: "assets/tiles/08_grass_stones_top.png",
-  dirt: "assets/tiles/03_dry_dirt_top.png",
-  path: "assets/tiles/17_road_straight_a_top.png",
-  stone: "assets/tiles/05_rocky_ground_top.png",
-  sand: "assets/tiles/06_sand_top.png"
+  // Tiles reais do pacote v2 (todos com 128x64 px e canal alpha).
+  mud: "assets/tiles/cracked_earth.png",
+  moss: "assets/tiles/grass_01.png",
+  mossDark: "assets/tiles/grass_02.png",
+  grassStones: "assets/tiles/grass_stones.png",
+  dirt: "assets/tiles/dirt_01.png",
+  path: "assets/tiles/dirt_path_01.png",
+  stone: "assets/tiles/rocky_01.png",
+  sand: "assets/tiles/sand_01.png"
 };
 
 // Guarda a localização do game.js enquanto currentScript ainda está disponível.
@@ -2498,9 +2499,9 @@ function drawClippedGroundTile(ctx, sx, sy, w, h, fallbackColor, tileKey) {
   ctx.closePath();
   ctx.clip();
 
-  const drawW = w * 1.18;
-  const drawH = h * 2.15;
-  ctx.drawImage(img, sx - drawW * 0.5, sy - drawH * 0.52, drawW, drawH);
+  // Os novos PNGs já são losangos 2:1 (128x64): desenhar à escala
+  // da célula evita esticar a textura e criar sobreposições nas juntas.
+  ctx.drawImage(img, sx - w * 0.5, sy - h * 0.5, w, h);
   ctx.restore();
   return true;
 }
