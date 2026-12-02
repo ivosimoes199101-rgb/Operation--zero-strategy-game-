@@ -1533,51 +1533,63 @@ function renderCampaignMissions() {
 
 const GRID_W = 14;
 const GRID_H = 12;
-const ISO_VIEW_W = GRID_W;
-const ISO_VIEW_H = GRID_H;
+const ISO_VIEW_W = 14;
+const ISO_VIEW_H = 12;
+
+function getBattleGridWidth(battle = state.battle) { return battle && battle.grid && battle.grid[0] ? battle.grid[0].length : GRID_W; }
+function getBattleGridHeight(battle = state.battle) { return battle && battle.grid ? battle.grid.length : GRID_H; }
 
 function createMissionMap(missionIndex) {
-  const grid = Array.from({ length: GRID_H }, () => Array(GRID_W).fill(0));
-
   if (missionIndex === 0) {
-    // --- MISSÃO 01: FLORESTA COM 3 ROTAS INTERLIGADAS POR LIGAÇÕES TRANSVERSAIS ---
-    // Divisória Norte <-> Centro (y = 3): ligações abertas em x=4,5 (ravina) e x=9,10 (passagem rochosa)
-    [2, 3, 6, 7, 8, 11].forEach((x) => { grid[3][x] = 3; });
-
-    // Divisória Centro <-> Sul (y = 8): ligações abertas em x=4,5 (trilho da mata) e x=10,11 (clareira lateral)
-    [2, 3, 6, 7, 8, 9].forEach((x) => { grid[8][x] = 3; });
-
-    // --- ROTA NORTE (y = 1..2): CUMEADA ROCHOSA (cobertura pesada e linhas de tiro longas) ---
-    grid[1][3] = 2;
-    grid[2][5] = 1;
-    grid[1][7] = 2;
-    grid[2][9] = 2;
-    grid[1][11] = 1;
-
-    // --- ROTA CENTRAL (y = 5..6): CLAREIRA DA EXPLOSÃO (destroços, troncos e caixotes inflamáveis) ---
-    grid[5][3] = 1;
-    grid[6][4] = 4;
-    grid[5][6] = 4;
-    grid[6][7] = 2;
-    grid[5][8] = 4;
-    grid[6][10] = 1;
-    grid[5][11] = 2;
-
-    // --- ROTA SUL (y = 9..10): MATA DENSA E RIACHO (avanço furtivo e flanqueamento) ---
-    grid[10][3] = 1;
-    grid[9][5] = 1;
-    grid[10][7] = 2;
-    grid[9][9] = 1;
-    grid[10][11] = 1;
-
-    // Cobertura tática junto às ligações entre caminhos para trocas de rota seguras
-    grid[4][4] = 1;
-    grid[4][9] = 1;
-    grid[7][5] = 1;
-    grid[7][10] = 1;
-
+    const W = 40, H = 30;
+    const grid = Array.from({ length: H }, () => Array(W).fill(0));
+    const set = (x, y, v) => { if (x >= 0 && x < W && y >= 0 && y < H) grid[y][x] = v; };
+    // Floresta periférica: árvores/rochas criam corredores, não uma arena central.
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const edge = x < 2 || x > 37 || y < 1 || y > 28;
+      const noise = (x * 17 + y * 31 + (x * y) % 19) % 11;
+      if (edge && noise < 7) set(x, y, 3);
+      else if (noise === 0 || noise === 1) set(x, y, 1);
+      else if (noise === 2) set(x, y, 2);
+    }
+    // Abertura de corredores principais entre sectores.
+    for (let x = 2; x <= 37; x++) { set(x, 14, 0); if (x % 4 === 0) set(x, 13, 1); }
+    for (let y = 3; y <= 27; y++) { set(19, y, 0); if (y % 4 === 0) set(18, y, 1); }
+    // Sector A — floresta norte com pequenas clareiras e cobertura.
+    for (let y = 2; y <= 10; y++) for (let x = 2; x <= 17; x++) {
+      const n = (x * 7 + y * 13) % 9; if (n < 3) set(x,y,3); else if (n < 5) set(x,y,2);
+    }
+    // Sector B — acampamento abandonado no nordeste, com posições defensivas.
+    for (let y = 3; y <= 11; y++) for (let x = 25; x <= 37; x++) {
+      if ((x + y) % 5 === 0) set(x,y,2); else if ((x * 3 + y) % 7 === 0) set(x,y,1);
+    }
+    // Sector C — ravina oeste, com bordas bloqueadas e uma passagem sinuosa.
+    for (let y = 12; y <= 22; y++) for (let x = 1; x <= 10; x++) {
+      if (x < 3 || x > 8 || (x + y) % 5 === 0) set(x,y,3); else if ((x+y)%3===0) set(x,y,2);
+    }
+    for (let y = 13; y <= 22; y++) set(6 + Math.floor(Math.sin(y * 0.65) * 2), y, 0);
+    // Sector D — clareira central irregular, com cobertura espalhada.
+    for (let y = 10; y <= 20; y++) for (let x = 13; x <= 27; x++) {
+      const dx=(x-20)/8, dy=(y-15)/6; if (dx*dx+dy*dy < 1.0) set(x,y,0);
+    }
+    [[15,12,2],[18,11,1],[23,12,2],[26,15,1],[23,18,2],[17,18,1],[14,16,2],[20,13,1],[21,17,1]].forEach(a=>set(a[0],a[1],a[2]));
+    // Sector E — floresta sul, duas linhas de flanqueamento e cobertura pesada.
+    for (let y = 21; y <= 28; y++) for (let x = 8; x <= 31; x++) {
+      const n=(x*11+y*5)%10; if(n<3) set(x,y,3); else if(n<5) set(x,y,2);
+    }
+    for (let x=8; x<=31; x++) { set(x,24,0); if(x%5===0) set(x,23,1); }
+    // Sector F — zona de aterragem no sudeste, crateras e destroços.
+    for (let y=20; y<=28; y++) for (let x=30; x<=39; x++) {
+      set(x,y, ((x+y)%6===0)?2:0);
+    }
+    [[32,22,2],[34,23,1],[36,25,2],[31,26,1],[38,27,2],[35,20,3]].forEach(a=>set(a[0],a[1],a[2]));
+    // Inserção militar / heliporto a sudoeste: área aberta e segura.
+    for (let y=24; y<=29; y++) for (let x=2; x<=9; x++) set(x,y,0);
+    [[2,23,2],[9,23,2],[2,28,2],[9,28,2],[5,22,1],[7,22,1]].forEach(a=>set(a[0],a[1],a[2]));
     return grid;
   }
+  const grid = Array.from({ length: GRID_H }, () => Array(GRID_W).fill(0));
+
 
   // Restantes missões escaladas para 14x12
   grid[2][4] = 4;
@@ -1617,23 +1629,13 @@ function createMissionMap(missionIndex) {
 }
 
 function createMissionElevation(missionIndex, grid) {
-  const elev = Array.from({ length: GRID_H }, () => Array(GRID_W).fill(0));
+  const elev = Array.from({ length: grid.length }, () => Array(grid[0].length).fill(0));
   if (missionIndex === 0) {
-    // Cumeada Norte elevada (nível 1) e plataforma de vigia rochosa (nível 2)
-    for (let y = 0; y <= 2; y++) {
-      for (let x = 2; x <= 12; x++) {
-        elev[y][x] = 1;
-      }
-    }
-    elev[1][6] = 2;
-    elev[1][7] = 2;
-    elev[1][8] = 2;
-    // Pequeno platô tático a Sudeste
-    for (let y = 9; y <= 10; y++) {
-      for (let x = 10; x <= 12; x++) {
-        elev[y][x] = 1;
-      }
-    }
+    // Cumeada norte e crista da ravina: posições elevadas com linhas de visão.
+    for (let y = 2; y <= 8; y++) for (let x = 3; x <= 15; x++) if (grid[y][x] !== 3) elev[y][x] = 1;
+    for (let y = 14; y <= 20; y++) for (let x = 2; x <= 8; x++) if (grid[y][x] !== 3) elev[y][x] = 1;
+    for (let x = 33; x <= 37; x++) if (grid[21][x] !== 3) elev[21][x] = 1;
+    elev[5][9] = 2; elev[6][9] = 2; elev[17][5] = 2;
   } else {
     // Plataformas elevadas táticas nos flancos
     for (let y = 1; y <= 3; y++) {
@@ -1658,7 +1660,7 @@ function getTileElevation(battle, gx, gy) {
   if (!battle || !battle.elevation) return 0;
   const ix = Math.floor(gx);
   const iy = Math.floor(gy);
-  if (Number.isNaN(ix) || Number.isNaN(iy) || iy < 0 || iy >= GRID_H || ix < 0 || ix >= GRID_W) return 0;
+  if (Number.isNaN(ix) || Number.isNaN(iy) || iy < 0 || iy >= getBattleGridHeight(battle) || ix < 0 || ix >= getBattleGridWidth(battle)) return 0;
   const row = battle.elevation[iy];
   return row ? (row[ix] || 0) : 0;
 }
@@ -1672,7 +1674,7 @@ function getTileCoverAt(battle, x, y) {
   for (const [dx, dy] of dirs) {
     const nx = x + dx;
     const ny = y + dy;
-    if (nx >= 0 && nx < GRID_W && ny >= 0 && ny < GRID_H) {
+    if (nx >= 0 && nx < getBattleGridWidth(battle) && ny >= 0 && ny < getBattleGridHeight(battle)) {
       const t = battle.grid[ny][nx];
       if (t === 2 && best < 2) best = 2;
       else if ((t === 1 || t === 4) && best < 1) best = 1;
@@ -1693,14 +1695,14 @@ function startMission(mission, missionIndex = 0) {
   const medbayBonusKits = getBuildingLevel("b-medbay");
   const startPositions = missionIndex === 0
     ? [
-        [0, 4], [1, 3], [0, 6], [2, 2], [1, 5]
+        [4, 26], [5, 27], [4, 28], [7, 26], [7, 28]
       ]
     : [
         [0, 2], [0, 4], [0, 6], [0, 8], [1, 5]
       ];
 
   const units = activeSquad.map((u, idx) => {
-    const pos = startPositions[idx] || [0, idx % GRID_H];
+    const pos = startPositions[idx] || [0, idx % (missionIndex === 0 ? 30 : GRID_H)];
     return {
       ...u,
       side: "player",
@@ -1721,12 +1723,7 @@ function startMission(mission, missionIndex = 0) {
 
   const enemyPositions = missionIndex === 0
     ? [
-        [8, 1],   // Scout a vigiar a Cumeada Norte
-        [7, 5],   // Swarm na Clareira Central (explosão)
-        [9, 6],   // Scout na retaguarda da Clareira
-        [10, 4],  // Stalker a guardar a ligação Norte <-> Centro
-        [8, 10],  // Swarm na Mata Sul
-        [12, 7]   // Scout de reforço na ligação Centro <-> Sul
+        [12, 5], [25, 8], [7, 17], [26, 16], [34, 22], [36, 27]
       ]
     : [
         [10, 2], [11, 4], [10, 6], [12, 8], [11, 10], [12, 5]
@@ -1734,7 +1731,7 @@ function startMission(mission, missionIndex = 0) {
 
   const enemies = mission.enemies.map((archId, idx) => {
     const arch = ENEMY_ARCHETYPES[archId] || ENEMY_ARCHETYPES.scout;
-    const pos = enemyPositions[idx] || [10, idx % GRID_H];
+    const pos = enemyPositions[idx] || [10, idx % (missionIndex === 0 ? 30 : GRID_H)];
     const scaleFactor = 1 + missionIndex * 0.05;
     const maxHp = Math.round(arch.maxHp * scaleFactor);
     return {
@@ -1765,8 +1762,8 @@ function startMission(mission, missionIndex = 0) {
           id: "hostage-01",
           name: "CABO RUI SANTOS",
           role: "Reconhecimento",
-          x: 6,
-          y: 5,
+          x: 21,
+          y: 14,
           hp: 65,
           maxHp: 85,
           aim: 78,
@@ -1776,8 +1773,8 @@ function startMission(mission, missionIndex = 0) {
           id: "hostage-02",
           name: "TEN. SARA LOPES",
           role: "Médico",
-          x: 9,
-          y: 10,
+          x: 29,
+          y: 24,
           hp: 70,
           maxHp: 90,
           aim: 75,
@@ -1792,13 +1789,13 @@ function startMission(mission, missionIndex = 0) {
     turn: 1,
     phase: "player",
     mode: "normal",
-    camera: missionIndex === 0 ? { x: 0, y: 3 } : { x: 2, y: 2 },
-    zoom: 1.72,
-    targetZoom: 1.72,
-    panX: 155,
-    panY: -44,
-    targetPanX: 155,
-    targetPanY: -44,
+    camera: missionIndex === 0 ? { x: 0, y: 16 } : { x: 0, y: 0 },
+    zoom: missionIndex === 0 ? 1.38 : 1.72,
+    targetZoom: missionIndex === 0 ? 1.38 : 1.72,
+    panX: 0,
+    panY: 0,
+    targetPanX: 0,
+    targetPanY: 0,
     hoveredEnemyId: null,
     grid: createMissionMap(missionIndex),
     elevation: null,
@@ -1811,12 +1808,15 @@ function startMission(mission, missionIndex = 0) {
     selectedUnitId: null,
     selectedTargetId: enemies[0] ? enemies[0].id : null,
     log: missionIndex === 0
-      ? `Missão 01: Primeiro Contacto (14x12) — Explora as 3 rotas da floresta e aproxima-te dos 2 colegas [SOS] para os resgatar!`
+      ? `Missão 01: Primeiro Contacto (40x30) — Avança pela floresta, explora o acampamento e a ravina, e alcança a zona de aterragem alienígena!`
       : `Missão ${formatMissionNumber(mission.number)}: ${mission.title} — Toca num operacional para abrir as ordens flutuantes ou arrasta o plano isométrico.`
   };
 
   state.battle.elevation = createMissionElevation(missionIndex, state.battle.grid);
   goToScreen("tactical");
+  if (missionIndex === 0 && units[0]) {
+    requestAnimationFrame(() => { centerCameraOnUnit(units[0]); renderBattle(); });
+  }
 }
 
 function getUnitMoveRange(unit) {
@@ -1885,8 +1885,8 @@ function toggleMoveModeSelectedUnit() {
 function panCamera(dx, dy) {
   const b = state.battle;
   if (!b) return;
-  const maxCamX = Math.max(0, GRID_W - ISO_VIEW_W);
-  const maxCamY = Math.max(0, GRID_H - ISO_VIEW_H);
+  const maxCamX = Math.max(0, getBattleGridWidth(b) - ISO_VIEW_W);
+  const maxCamY = Math.max(0, getBattleGridHeight(b) - ISO_VIEW_H);
   if (!b.camera) b.camera = { x: 2, y: 1 };
   b.camera.x = Math.max(0, Math.min(maxCamX, b.camera.x + dx));
   b.camera.y = Math.max(0, Math.min(maxCamY, b.camera.y + dy));
@@ -2017,7 +2017,7 @@ function getBattleZoom(battle) {
 
 function clampBattlePan(battle, m) {
   if (!battle || !m) return;
-  const span = GRID_W + GRID_H;
+  const span = getBattleGridWidth(battle) + getBattleGridHeight(battle);
   const boardW = span * (m.tileW * 0.5);
   const boardH = span * (m.tileH * 0.5);
 
@@ -2098,7 +2098,7 @@ function getIsoMetrics(canvas, ignoreBattlePan = false) {
   const b = state.battle;
   const zoom = getBattleZoom(b);
 
-  const span = GRID_W + GRID_H;
+  const span = getBattleGridWidth(b) + getBattleGridHeight(b);
   const isLandscape = w > h;
   // Escala ampliada e adaptada ao ecrã vertical (portrait) para focar o campo de batalha próximo
   const portraitBoost = isLandscape ? 1.0 : 1.18;
@@ -2108,11 +2108,11 @@ function getIsoMetrics(canvas, ignoreBattlePan = false) {
   const baseTileW = Math.max(36, Math.min(upperCap, Math.min(maxTileWByWidth, maxTileWByHeight)));
   const tileW = Math.max(32, baseTileW * zoom);
   // Perspetiva isométrica 2.5D cinematográfica estilo XCOM 2
-  const tileH = Math.max(13, tileW * 0.40);
+  const tileH = Math.max(13, tileW * (b && b.missionIndex === 0 ? 0.50 : 0.40));
   const wallH = Math.max(12, tileH * 1.05);
 
   const boardPixelH = span * tileH * 0.5;
-  const baseOriginX = w * 0.5 + (GRID_H - GRID_W) * (tileW * 0.25);
+  const baseOriginX = w * 0.5 + (getBattleGridHeight(b) - getBattleGridWidth(b)) * (tileW * 0.25);
   const topOffset = isLandscape ? 26 : 56;
   const availH = Math.max(140, h - (isLandscape ? 110 : 195));
   const baseOriginY = Math.max(topOffset, Math.round(topOffset + Math.max(0, (availH - boardPixelH) * 0.32)));
@@ -2159,7 +2159,7 @@ function isoToWorld(px, py, battle, m) {
     const v = (adjustedPy - m.originY) / hh;
     const gx = Math.floor((u + v) * 0.5 + 0.5);
     const gy = Math.floor((v - u) * 0.5 + 0.5);
-    if (gx >= 0 && gx < GRID_W && gy >= 0 && gy < GRID_H) {
+    if (gx >= 0 && gx < getBattleGridWidth(battle) && gy >= 0 && gy < getBattleGridHeight(battle)) {
       if (getTileElevation(battle, gx, gy) === testElev) {
         return { x: gx, y: gy };
       }
@@ -2169,7 +2169,7 @@ function isoToWorld(px, py, battle, m) {
   const v = (py - m.originY) / hh;
   const gx = Math.floor((u + v) * 0.5 + 0.5);
   const gy = Math.floor((v - u) * 0.5 + 0.5);
-  if (gx < 0 || gx >= GRID_W || gy < 0 || gy >= GRID_H) return null;
+  if (gx < 0 || gx >= getBattleGridWidth(battle) || gy < 0 || gy >= getBattleGridHeight(battle)) return null;
   return { x: gx, y: gy };
 }
 
@@ -2231,9 +2231,12 @@ function getCellTerrainSurface(battle, gx, gy) {
   const mIdx = battle ? battle.missionIndex : 0;
   // Missão 01: Ambiente florestal com trilho central de terra batida, estrada tática e clareira
   if (mIdx === 0) {
-    if (gy === 5 || gy === 6) return "dirt_road";
-    if ((gx === 4 || gx === 5 || gx === 9 || gx === 10) && gy >= 2 && gy <= 10) return "dirt_path";
-    if (gy <= 2) return "rock_ridge";
+    if (gx >= 4 && gx <= 7 && gy >= 25 && gy <= 28) return "concrete_sidewalk";
+    if (gx >= 30 && gy >= 20) return "tactical_earth";
+    if (gx >= 25 && gy <= 11) return "industrial_yard";
+    if (gx >= 13 && gx <= 27 && gy >= 10 && gy <= 20) return "dirt_road";
+    if (gx <= 10 && gy >= 12 && gy <= 22) return "rock_ridge";
+    if (gy === 14 || gx === 19 || gy === 24) return "dirt_path";
     return "forest_ground";
   }
   // Missões urbanas / base militar: estrada asfaltada, passeios de betão e pátio tático
@@ -2255,7 +2258,7 @@ function getCoverSnapOffset(battle, gx, gy, w, h) {
   for (const d of dirs) {
     const nx = gx + d.dx;
     const ny = gy + d.dy;
-    if (nx >= 0 && nx < GRID_W && ny >= 0 && ny < GRID_H) {
+    if (nx >= 0 && nx < getBattleGridWidth(battle) && ny >= 0 && ny < getBattleGridHeight(battle)) {
       const t = battle.grid[ny][nx];
       const lvl = (t === 2 || t === 3) ? 2 : (t === 1 || t === 4) ? 1 : 0;
       if (lvl > best.coverLevel) {
@@ -2338,9 +2341,9 @@ function drawContinuousTerrainBackdrop(ctx, battle, m) {
   const hh = m.tileH * 0.5;
   const pad = 7;
   const pN = worldToIso(-pad, -pad, battle, m, 0);
-  const pE = worldToIso(GRID_W + pad, -pad, battle, m, 0);
-  const pS = worldToIso(GRID_W + pad, GRID_H + pad, battle, m, 0);
-  const pW = worldToIso(-pad, GRID_H + pad, battle, m, 0);
+  const pE = worldToIso(getBattleGridWidth(battle) + pad, -pad, battle, m, 0);
+  const pS = worldToIso(getBattleGridWidth(battle) + pad, getBattleGridHeight(battle) + pad, battle, m, 0);
+  const pW = worldToIso(-pad, getBattleGridHeight(battle) + pad, battle, m, 0);
 
   const isForest = battle && battle.missionIndex === 0;
   const grad = ctx.createLinearGradient(pN.sx, pN.sy - 40, pS.sx, pS.sy + 40);
@@ -2365,118 +2368,97 @@ function drawContinuousTerrainBackdrop(ctx, battle, m) {
 }
 
 // ===========================================================================
-// MÓDULO DE TILES MODULARES OPERATION ZERO (ASSETS REAIS + VARIAÇÃO + FALLBACK)
+// MÓDULO DE TILES MODULARES (RECORTE ISOMÉTRICO + FALLBACK PROCEDURAL)
 // ===========================================================================
 const GROUND_TILE_PATHS = {
-  // Tiles reais do pacote v2 (todos com 128x64 px e canal alpha).
-  mud: "assets/tiles/cracked_earth.png",
-  moss: "assets/tiles/grass_01.png",
-  mossDark: "assets/tiles/grass_02.png",
-  grassStones: "assets/tiles/grass_stones.png",
-  dirt: "assets/tiles/dirt_01.png",
-  path: "assets/tiles/dirt_path_01.png",
-  stone: "assets/tiles/rocky_01.png",
-  sand: "assets/tiles/sand_01.png"
+  tile_a01_mud_tire_tracks_deep: "assets/tiles/HD/tile_a01_mud_tire_tracks_deep_hd.png",
+  tile_a02_concrete_cracked_yellow_line: "assets/tiles/HD/tile_a02_concrete_cracked_yellow_line_hd.png",
+  tile_a03_mud_debris_crate: "assets/tiles/HD/tile_a03_mud_debris_crate_hd.png",
+  tile_a04_mud_scrub_bushes: "assets/tiles/HD/tile_a04_mud_scrub_bushes_hd.png",
+  tile_a05_concrete_to_mud_debris: "assets/tiles/HD/tile_a05_concrete_to_mud_debris_hd.png",
+  tile_a06_mud_to_forest_transition: "assets/tiles/HD/tile_a06_mud_to_forest_transition_hd.png",
+  tile_a07_concrete_forest_mud_tri_junction: "assets/tiles/HD/tile_a07_concrete_forest_mud_tri_junction_hd.png",
+  tile_a08_concrete_to_mud_alt: "assets/tiles/HD/tile_a08_concrete_to_mud_alt_hd.png",
+  tile_c01_rocky_debris_logs: "assets/tiles/HD/tile_c01_rocky_debris_logs_hd.png",
+  tile_c02_wet_dark_mud_rocks: "assets/tiles/HD/tile_c02_wet_dark_mud_rocks_hd.png",
+  tile_c03_scrub_grass_gravel: "assets/tiles/HD/tile_c03_scrub_grass_gravel_hd.png",
+  tile_c04_dense_forest_litter: "assets/tiles/HD/tile_c04_dense_forest_litter_hd.png",
+  tile_c05_gravel_forest_path: "assets/tiles/HD/tile_c05_gravel_forest_path_hd.png",
+  tile_c06_overgrown_grass_stones: "assets/tiles/HD/tile_c06_overgrown_grass_stones_hd.png",
+  tile_c07_rocky_terrain_to_concrete: "assets/tiles/HD/tile_c07_rocky_terrain_to_concrete_hd.png",
+  tile_c08_sandy_dirt_tire_tracks: "assets/tiles/HD/tile_c08_sandy_dirt_tire_tracks_hd.png",
+  tile_d01_sandy_tracks_grass_tufts: "assets/tiles/HD/tile_d01_sandy_tracks_grass_tufts_hd.png",
+  tile_d02_sandy_tire_tracks_clean: "assets/tiles/HD/tile_d02_sandy_tire_tracks_clean_hd.png",
+  tile_d03_cracked_desert_tracks: "assets/tiles/HD/tile_d03_cracked_desert_tracks_hd.png",
+  tile_d04_cracked_arid_earth_scrub: "assets/tiles/HD/tile_d04_cracked_arid_earth_scrub_hd.png",
+  tile_d05_sandy_ruts_pebbles: "assets/tiles/HD/tile_d05_sandy_ruts_pebbles_hd.png",
+  tile_d06_dry_cracked_mud_tufts: "assets/tiles/HD/tile_d06_dry_cracked_mud_tufts_hd.png",
+  tile_d07_forest_floor_dirt_trail: "assets/tiles/HD/tile_d07_forest_floor_dirt_trail_hd.png",
+  tile_d08_forest_litter_to_sand: "assets/tiles/HD/tile_d08_forest_litter_to_sand_hd.png",
+  tile_e01_sandy_clearing_forest_border: "assets/tiles/HD/tile_e01_sandy_clearing_forest_border_hd.png",
+  tile_e02_sandy_trail_through_forest: "assets/tiles/HD/tile_e02_sandy_trail_through_forest_hd.png",
+  tile_e03_concrete_helipad_h: "assets/tiles/HD/tile_e03_concrete_helipad_h_hd.png",
+  tile_e04_concrete_helipad_arc_marking: "assets/tiles/HD/tile_e04_concrete_helipad_arc_marking_hd.png",
+  tile_e05_concrete_clearing_mud_rim_a: "assets/tiles/HD/tile_e05_concrete_clearing_mud_rim_a_hd.png",
+  tile_e06_concrete_tire_tracks_gravel: "assets/tiles/HD/tile_e06_concrete_tire_tracks_gravel_hd.png",
+  tile_e07_concrete_clearing_wide_mud_rim: "assets/tiles/HD/tile_e07_concrete_clearing_wide_mud_rim_hd.png",
+  tile_e08_concrete_clearing_mud_rim_b: "assets/tiles/HD/tile_e08_concrete_clearing_mud_rim_b_hd.png",
+  tile_f01_concrete_clearing_mud_rim_c: "assets/tiles/HD/tile_f01_concrete_clearing_mud_rim_c_hd.png",
+  tile_f02_concrete_clearing_tire_track_mud: "assets/tiles/HD/tile_f02_concrete_clearing_tire_track_mud_hd.png",
+  tile_f03_concrete_helipad_arc_craters: "assets/tiles/HD/tile_f03_concrete_helipad_arc_craters_hd.png",
+  tile_f04_runway_concrete_centerline: "assets/tiles/HD/tile_f04_runway_concrete_centerline_hd.png",
+  tile_f05_runway_concrete_threshold_stripes: "assets/tiles/HD/tile_f05_runway_concrete_threshold_stripes_hd.png",
+  tile_f06_runway_concrete_marking_18_36: "assets/tiles/HD/tile_f06_runway_concrete_marking_18_36_hd.png",
+  tile_f07_taxiway_concrete_alpha_marking: "assets/tiles/HD/tile_f07_taxiway_concrete_alpha_marking_hd.png",
+  tile_f08_runway_taxiway_intersection_rwy18_36_twy_alpha: "assets/tiles/HD/tile_f08_runway_taxiway_intersection_rwy18_36_twy_alpha_hd.png",
 };
-
-// Guarda a localização do game.js enquanto currentScript ainda está disponível.
-// Isto evita que os caminhos dos tiles dependam exclusivamente do URL da página.
-const OZ_GAME_SCRIPT_URL = (() => {
-  const active = document.currentScript;
-  if (active && active.src) return active.src;
-  const scripts = Array.from(document.scripts || []);
-  const gameScript = scripts.reverse().find((item) => item.src && item.src.toLowerCase().includes("game.js"));
-  return gameScript ? gameScript.src : document.baseURI;
-})();
 
 const groundTileAssets = {
   images: {},
-  loaded: {},
-  errors: {},
-  urls: {}
+  loaded: {}
 };
-
-function getGroundTileCandidates(srcPath) {
-  const candidates = [];
-  const add = (value) => {
-    try {
-      const url = new URL(value, document.baseURI).href;
-      if (!candidates.includes(url)) candidates.push(url);
-    } catch (_) {}
-  };
-
-  // Primeiro tenta relativamente à página e depois relativamente ao game.js.
-  add(srcPath);
-  try {
-    add(new URL(srcPath, OZ_GAME_SCRIPT_URL).href);
-    const scriptDir = new URL(".", OZ_GAME_SCRIPT_URL);
-    add(new URL("../" + srcPath, scriptDir).href);
-  } catch (_) {}
-
-  return candidates;
-}
 
 function initGroundTileAssets() {
   Object.entries(GROUND_TILE_PATHS).forEach(([key, srcPath]) => {
     const img = new Image();
-    const candidates = getGroundTileCandidates(srcPath);
-    let candidateIndex = 0;
-
     groundTileAssets.loaded[key] = false;
-    groundTileAssets.errors[key] = [];
-    groundTileAssets.images[key] = img;
-
-    const tryNextPath = () => {
-      if (candidateIndex >= candidates.length) {
-        groundTileAssets.loaded[key] = false;
-        console.warn(
-          "[OPERATION ZERO] Tile não encontrado:",
-          key,
-          "| caminhos tentados:",
-          candidates
-        );
-        return;
-      }
-
-      const url = candidates[candidateIndex++];
-      img.src = url;
-    };
-
     img.onload = () => {
       groundTileAssets.loaded[key] = true;
-      groundTileAssets.urls[key] = img.currentSrc || img.src;
-      groundTileAssets.errors[key] = [];
-      console.info("[OPERATION ZERO] Tile carregado:", key, groundTileAssets.urls[key]);
-
       if (typeof state !== "undefined" && state && state.battle && typeof renderBattle === "function") {
         renderBattle();
       }
     };
-
     img.onerror = () => {
-      groundTileAssets.errors[key].push(img.src);
-      tryNextPath();
+      groundTileAssets.loaded[key] = false;
     };
-
-    tryNextPath();
+    img.src = srcPath;
+    groundTileAssets.images[key] = img;
   });
 }
 
 function resolveGroundTileKey(battle, gx, gy, surfaceType) {
-  const tileType = battle && battle.grid && battle.grid[gy] ? battle.grid[gy][gx] : 0;
-  const variation = Math.abs((gx * 73 + gy * 37 + (gx ^ gy) * 13) % 4);
-
-  if (surfaceType === "dirt_road" || surfaceType === "dirt_path") return "path";
-  if (surfaceType === "rock_ridge" || tileType === 2) return "stone";
-  if (surfaceType === "forest_ground") {
-    return ["moss", "mossDark", "grassStones", "moss"][variation];
+  const h = Math.abs((gx * 37 + gy * 19 + (gx * gy) % 23) % 8);
+  if (battle && battle.missionIndex === 0) {
+    // Heliporto: marcação H isolada e betão gasto no ponto de inserção sudoeste.
+    if (gx >= 4 && gx <= 7 && gy >= 25 && gy <= 28) return gx === 5 && gy === 26 ? "tile_e03_concrete_helipad_h" : ["tile_e04_concrete_helipad_arc_marking", "tile_e06_concrete_tire_tracks_gravel", "tile_f03_concrete_helipad_arc_craters"][h % 3];
+    // Zona de aterragem: crateras, lama e fragmentos de betão.
+    if (gx >= 30 && gy >= 20) return ["tile_f01_concrete_clearing_mud_rim_c", "tile_f02_concrete_clearing_tire_track_mud", "tile_e07_concrete_clearing_wide_mud_rim", "tile_e08_concrete_clearing_mud_rim_b", "tile_a03_mud_debris_crate"][h % 5];
+    // Acampamento abandonado e área de serviço.
+    if (gx >= 25 && gy <= 11) return ["tile_a03_mud_debris_crate", "tile_a05_concrete_to_mud_debris", "tile_a02_concrete_cracked_yellow_line", "tile_e06_concrete_tire_tracks_gravel"][h % 4];
+    // Clareira central com terra batida e margens de floresta.
+    if (gx >= 13 && gx <= 27 && gy >= 10 && gy <= 20) return ["tile_e01_sandy_clearing_forest_border", "tile_e05_concrete_clearing_mud_rim_a", "tile_f01_concrete_clearing_mud_rim_c", "tile_d01_sandy_tracks_grass_tufts"][h % 4];
+    // Ravina oeste e terreno rochoso.
+    if (gx <= 10 && gy >= 12 && gy <= 22) return ["tile_c01_rocky_debris_logs", "tile_c02_wet_dark_mud_rocks", "tile_c07_rocky_terrain_to_concrete", "tile_c06_overgrown_grass_stones"][h % 4];
+    // Trilhos entre setores.
+    if (gy === 14 || gx === 19 || gy === 24) return ["tile_e02_sandy_trail_through_forest", "tile_c05_gravel_forest_path", "tile_d07_forest_floor_dirt_trail", "tile_d05_sandy_ruts_pebbles"][h % 4];
+    // Solo florestal: alternância de caruma, erva rasteira, musgo e terra húmida.
+    return ["tile_c04_dense_forest_litter", "tile_c03_scrub_grass_gravel", "tile_c06_overgrown_grass_stones", "tile_a06_mud_to_forest_transition", "tile_d08_forest_litter_to_sand"][h % 5];
   }
-  if (surfaceType === "tactical_earth" || tileType === 4) {
-    return variation === 0 ? "mud" : "dirt";
-  }
-  if (surfaceType === "sand") return "sand";
-  if (surfaceType === "asphalt_road" || surfaceType === "concrete_sidewalk" || surfaceType === "industrial_yard") return null;
-  return variation === 0 ? "grassStones" : "moss";
+  if (surfaceType === "dirt_road" || surfaceType === "dirt_path") return "tile_c05_gravel_forest_path";
+  if (surfaceType === "rock_ridge") return "tile_c01_rocky_debris_logs";
+  if (surfaceType === "forest_ground") return "tile_c04_dense_forest_litter";
+  if (surfaceType === "tactical_earth") return "tile_a01_mud_tire_tracks_deep";
+  return "tile_c03_scrub_grass_gravel";
 }
 
 function drawClippedGroundTile(ctx, sx, sy, w, h, fallbackColor, tileKey) {
@@ -2499,8 +2481,9 @@ function drawClippedGroundTile(ctx, sx, sy, w, h, fallbackColor, tileKey) {
   ctx.closePath();
   ctx.clip();
 
-  // Os novos PNGs já são losangos 2:1 (128x64): desenhar à escala
-  // da célula evita esticar a textura e criar sobreposições nas juntas.
+  // Os PNGs HD mantêm a proporção 2:1 do losango; não esticar verticalmente.
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
   ctx.drawImage(img, sx - w * 0.5, sy - h * 0.5, w, h);
   ctx.restore();
   return true;
@@ -2632,6 +2615,44 @@ function drawIsoTerrainColumn(ctx, sx, sy, w, h, elev, surfaceType, gx, gy, canM
 
 function drawIsoBoardSkirt(ctx, battle, m) {
   drawContinuousTerrainBackdrop(ctx, battle, m);
+}
+
+function drawMission01Landmark(ctx, gx, gy, sx, sy, m) {
+  const scale = Math.max(0.72, Math.min(1.25, m.tileW / 72));
+  const tent = (x, y, tint = "#8b8062") => {
+    ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
+    ctx.fillStyle = "rgba(0,0,0,.42)"; ctx.beginPath(); ctx.ellipse(4, 7, 27, 11, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = tint; ctx.beginPath(); ctx.moveTo(-25, 4); ctx.lineTo(-2, -24); ctx.lineTo(25, 4); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#5c5948"; ctx.beginPath(); ctx.moveTo(-2,-24); ctx.lineTo(25,4); ctx.lineTo(3,8); ctx.lineTo(-2,-24); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(25,30,25,.75)"; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(-2,-24); ctx.lineTo(-2,7); ctx.stroke(); ctx.restore();
+  };
+  if (gx === 29 && gy === 4) tent(sx, sy, "#8b8062");
+  if (gx === 33 && gy === 5) tent(sx, sy, "#77745e");
+  if (gx === 27 && gy === 8) tent(sx, sy, "#706b55");
+  if (gx === 34 && gy === 9) {
+    ctx.save(); ctx.translate(sx,sy); ctx.scale(scale,scale);
+    ctx.fillStyle="rgba(0,0,0,.48)"; ctx.beginPath(); ctx.ellipse(2,8,31,13,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle="#202a2b"; ctx.fillRect(-25,-8,50,17); ctx.fillStyle="#46504a"; ctx.fillRect(-12,-17,25,12);
+    ctx.fillStyle="#91a4a0"; ctx.fillRect(-8,-15,17,8); ctx.fillStyle="#101719";
+    [-16,17].forEach(wx=>{ctx.beginPath();ctx.arc(wx,9,7,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#7c8580";ctx.lineWidth=2;ctx.stroke();});
+    ctx.restore();
+  }
+  if (gx === 35 && gy === 24) {
+    // Nave alienígena danificada — silhueta baixa para não tapar o campo de visão.
+    ctx.save(); ctx.translate(sx,sy); ctx.scale(scale*1.35,scale*1.15);
+    const glow=ctx.createRadialGradient(0,-2,3,0,-2,76); glow.addColorStop(0,"rgba(42,205,255,.42)"); glow.addColorStop(1,"rgba(42,205,255,0)");
+    ctx.fillStyle=glow; ctx.beginPath(); ctx.ellipse(0,-2,76,43,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle="rgba(0,0,0,.58)"; ctx.beginPath(); ctx.ellipse(2,12,65,23,-.08,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle="#303b43"; ctx.strokeStyle="#778a91"; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(-65,2); ctx.lineTo(-30,-9); ctx.lineTo(-12,-23); ctx.lineTo(24,-20); ctx.lineTo(58,-4); ctx.lineTo(67,7); ctx.lineTo(24,16); ctx.lineTo(-25,17); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle="#17232b"; ctx.beginPath(); ctx.ellipse(7,-8,20,10,-.1,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle="#48d9ff"; ctx.shadowColor="#36cfff"; ctx.shadowBlur=15;
+    [[-37,3],[0,-17],[38,3],[10,12]].forEach(([x,y])=>{ctx.beginPath();ctx.arc(x,y,3.2,0,Math.PI*2);ctx.fill();});
+    ctx.shadowBlur=0; ctx.restore();
+  }
+  if ((gx === 32 && gy === 22) || (gx === 37 && gy === 26)) {
+    ctx.save(); ctx.fillStyle="rgba(44,211,255,.8)"; ctx.shadowColor="#39d5ff"; ctx.shadowBlur=12; ctx.beginPath(); ctx.arc(sx,sy-5,3.2,0,Math.PI*2); ctx.fill(); ctx.restore();
+  }
 }
 
 function drawIsoCoverBlock(ctx, sx, sy, w, h, wallH, tileType, isForestMission = false, gx = 0, gy = 0) {
@@ -4135,14 +4156,14 @@ function _renderBattleInner(b) {
   if (turnLabel) turnLabel.textContent = `TURNO ${b.turn} · ${b.phase === "player" ? "UNIDADE ZERO" : "ALIENÍGENAS"}`;
 
   if (!b.camera) b.camera = { x: 2, y: 1 };
-  const maxCamX = Math.max(0, GRID_W - ISO_VIEW_W);
-  const maxCamY = Math.max(0, GRID_H - ISO_VIEW_H);
+  const maxCamX = Math.max(0, getBattleGridWidth(b) - ISO_VIEW_W);
+  const maxCamY = Math.max(0, getBattleGridHeight(b) - ISO_VIEW_H);
   b.camera.x = Math.max(0, Math.min(maxCamX, b.camera.x));
   b.camera.y = Math.max(0, Math.min(maxCamY, b.camera.y));
 
   const camCoords = document.getElementById("camera-coords");
   if (camCoords) {
-    camCoords.textContent = `ZONA ISO [${b.camera.x + 1}..${b.camera.x + ISO_VIEW_W}, ${b.camera.y + 1}..${b.camera.y + ISO_VIEW_H}] / ${GRID_W}x${GRID_H}`;
+    camCoords.textContent = `ZONA ISO [${b.camera.x + 1}..${b.camera.x + ISO_VIEW_W}, ${b.camera.y + 1}..${b.camera.y + ISO_VIEW_H}] / ${getBattleGridWidth(b)}x${getBattleGridHeight(b)}`;
   }
 
   const gridEl = document.getElementById("battle-grid");
@@ -4484,6 +4505,7 @@ function _renderBattleInner(b) {
         if (tileType === 1 || tileType === 2 || tileType === 3 || tileType === 4) {
           drawIsoCoverBlock(ctx, sx, sy, m.tileW, m.tileH, m.wallH, tileType, isForestMission, gx, gy);
         }
+        if (b.missionIndex === 0) drawMission01Landmark(ctx, gx, gy, sx, sy, m);
 
         const hostageSpriteHere = (b.hostages || []).find((h) => !h.rescued && h.x === gx && h.y === gy);
         if (hostageSpriteHere) {
@@ -4977,7 +4999,7 @@ function throwFragGrenade(unit, tx, ty) {
     for (let dx = -radius; dx <= radius; dx++) {
       const cx = tx + dx;
       const cy = ty + dy;
-      if (cx < 0 || cx >= GRID_W || cy < 0 || cy >= GRID_H) continue;
+      if (cx < 0 || cx >= getBattleGridWidth(b) || cy < 0 || cy >= getBattleGridHeight(b)) continue;
 
       if (b.grid[cy][cx] === 1 || b.grid[cy][cx] === 4) {
         b.grid[cy][cx] = 0;
@@ -5016,7 +5038,7 @@ function throwSmokeGrenade(unit, tx, ty) {
   b.ordersMinimized = false;
 
   b.smokes.push({ x: tx, y: ty, turns: 2 });
-  if (tx + 1 < GRID_W) b.smokes.push({ x: tx + 1, y: ty, turns: 2 });
+  if (tx + 1 < getBattleGridWidth(b)) b.smokes.push({ x: tx + 1, y: ty, turns: 2 });
   if (tx - 1 >= 0) b.smokes.push({ x: tx - 1, y: ty, turns: 2 });
 
   addBattleLog(`${unit.name} lançou cortina de fumo em (${tx + 1},${ty + 1}).`);
@@ -5171,7 +5193,7 @@ function endPlayerTurn() {
         let moved = false;
         for (const [nx, ny] of candidates) {
           if (nx === en.x && ny === en.y) continue;
-          if (nx < 0 || nx >= GRID_W || ny < 0 || ny >= GRID_H) continue;
+          if (nx < 0 || nx >= getBattleGridWidth(b) || ny < 0 || ny >= getBattleGridHeight(b)) continue;
           if (b.grid[ny][nx] === 3) continue;
           if (b.units.some((u) => u.x === nx && u.y === ny && u.hp > 0)) continue;
           if (b.enemies.some((other) => other.id !== en.id && other.x === nx && other.y === ny && other.hp > 0)) continue;
@@ -5616,16 +5638,16 @@ function ensurePhase4SceneState(battle) {
     const scatters = [];
     for (let i = 0; i < 42; i++) {
       scatters.push({
-        gx: ((i * 3.7) % (GRID_W - 1)) + 0.5,
-        gy: ((i * 5.3) % (GRID_H - 1)) + 0.5,
+        gx: ((i * 3.7) % (getBattleGridWidth(battle) - 1)) + 0.5,
+        gy: ((i * 5.3) % (getBattleGridHeight(battle) - 1)) + 0.5,
         r: 1.1 + (i % 3) * 0.65,
         phase: i * 0.75,
         kind: i % 4 === 0 ? "flag" : i % 2 === 0 ? "spore" : "debris"
       });
     }
     const lights = [];
-    for (let y = 0; y < GRID_H; y++) {
-      for (let x = 0; x < GRID_W; x++) {
+    for (let y = 0; y < getBattleGridHeight(battle); y++) {
+      for (let x = 0; x < getBattleGridWidth(battle); x++) {
         const t = battle.grid && battle.grid[y] ? battle.grid[y][x] : 0;
         if (t === 3 || t === 4) {
           lights.push({
@@ -5856,7 +5878,7 @@ function drawPhase4DynamicAmbientAndParticles(ctx, battle, m) {
   scatters.forEach((sc) => {
     const gx = Math.floor(sc.gx);
     const gy = Math.floor(sc.gy);
-    if (gx < 0 || gx >= GRID_W || gy < 0 || gy >= GRID_H) return;
+    if (gx < 0 || gx >= getBattleGridWidth(battle) || gy < 0 || gy >= getBattleGridHeight(battle)) return;
     if (battle.grid && battle.grid[gy] && battle.grid[gy][gx] === 3) return;
     const pos = worldToIso(sc.gx, sc.gy, battle, m);
     const sway = Math.sin(nowSec * 2.1 + sc.phase) * 2.2;
