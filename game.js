@@ -2407,49 +2407,24 @@ function drawContinuousTerrainBackdrop(ctx, battle, m) {
 }
 
 // ===========================================================================
-// MÓDULO DE TILES MODULARES HD (40 TILES + VARIAÇÃO POR SETOR E CONTACTO)
+// MÓDULO DE TILES 3D (9 VARIANTES: GRASS, STONE, TRANS + ESPESSURA 3D)
 // ===========================================================================
-const GROUND_TILE_PATHS = {
-  tile_e01_sandy_clearing_forest_border: "assets/tiles/HD/tile_e01_sandy_clearing_forest_border_hd.png",
-  tile_e02_sandy_trail_through_forest: "assets/tiles/HD/tile_e02_sandy_trail_through_forest_hd.png",
-  tile_e03_concrete_helipad_h: "assets/tiles/HD/tile_e03_concrete_helipad_h_hd.png",
-  tile_e04_concrete_helipad_arc_marking: "assets/tiles/HD/tile_e04_concrete_helipad_arc_marking_hd.png",
-  tile_e05_concrete_clearing_mud_rim_a: "assets/tiles/HD/tile_e05_concrete_clearing_mud_rim_a_hd.png",
-  tile_e06_concrete_tire_tracks_gravel: "assets/tiles/HD/tile_e06_concrete_tire_tracks_gravel_hd.png",
-  tile_e07_concrete_clearing_wide_mud_rim: "assets/tiles/HD/tile_e07_concrete_clearing_wide_mud_rim_hd.png",
-  tile_e08_concrete_clearing_mud_rim_b: "assets/tiles/HD/tile_e08_concrete_clearing_mud_rim_b_hd.png",
-  tile_a01_mud_tire_tracks_deep: "assets/tiles/HD/tile_a01_mud_tire_tracks_deep_hd.png",
-  tile_a02_concrete_cracked_yellow_line: "assets/tiles/HD/tile_a02_concrete_cracked_yellow_line_hd.png",
-  tile_a03_mud_debris_crate: "assets/tiles/HD/tile_a03_mud_debris_crate_hd.png",
-  tile_a04_mud_scrub_bushes: "assets/tiles/HD/tile_a04_mud_scrub_bushes_hd.png",
-  tile_a05_concrete_to_mud_debris: "assets/tiles/HD/tile_a05_concrete_to_mud_debris_hd.png",
-  tile_a06_mud_to_forest_transition: "assets/tiles/HD/tile_a06_mud_to_forest_transition_hd.png",
-  tile_a07_concrete_forest_mud_tri_junction: "assets/tiles/HD/tile_a07_concrete_forest_mud_tri_junction_hd.png",
-  tile_a08_concrete_to_mud_alt: "assets/tiles/HD/tile_a08_concrete_to_mud_alt_hd.png",
-  tile_f01_concrete_clearing_mud_rim_c: "assets/tiles/HD/tile_f01_concrete_clearing_mud_rim_c_hd.png",
-  tile_f02_concrete_clearing_tire_track_mud: "assets/tiles/HD/tile_f02_concrete_clearing_tire_track_mud_hd.png",
-  tile_f03_concrete_helipad_arc_craters: "assets/tiles/HD/tile_f03_concrete_helipad_arc_craters_hd.png",
-  tile_f04_runway_concrete_centerline: "assets/tiles/HD/tile_f04_runway_concrete_centerline_hd.png",
-  tile_f05_runway_concrete_threshold_stripes: "assets/tiles/HD/tile_f05_runway_concrete_threshold_stripes_hd.png",
-  tile_f06_runway_concrete_marking_18_36: "assets/tiles/HD/tile_f06_runway_concrete_marking_18_36_hd.png",
-  tile_f07_taxiway_concrete_alpha_marking: "assets/tiles/HD/tile_f07_taxiway_concrete_alpha_marking_hd.png",
-  tile_f08_runway_taxiway_intersection_rwy18_36_twy_alpha: "assets/tiles/HD/tile_f08_runway_taxiway_intersection_rwy18_36_twy_alpha_hd.png",
-  tile_d01_sandy_tracks_grass_tufts: "assets/tiles/HD/tile_d01_sandy_tracks_grass_tufts_hd.png",
-  tile_d02_sandy_tire_tracks_clean: "assets/tiles/HD/tile_d02_sandy_tire_tracks_clean_hd.png",
-  tile_d03_cracked_desert_tracks: "assets/tiles/HD/tile_d03_cracked_desert_tracks_hd.png",
-  tile_d04_cracked_arid_earth_scrub: "assets/tiles/HD/tile_d04_cracked_arid_earth_scrub_hd.png",
-  tile_d05_sandy_ruts_pebbles: "assets/tiles/HD/tile_d05_sandy_ruts_pebbles_hd.png",
-  tile_d06_dry_cracked_mud_tufts: "assets/tiles/HD/tile_d06_dry_cracked_mud_tufts_hd.png",
-  tile_d07_forest_floor_dirt_trail: "assets/tiles/HD/tile_d07_forest_floor_dirt_trail_hd.png",
-  tile_d08_forest_litter_to_sand: "assets/tiles/HD/tile_d08_forest_litter_to_sand_hd.png",
-  tile_c01_rocky_debris_logs: "assets/tiles/HD/tile_c01_rocky_debris_logs_hd.png",
-  tile_c02_wet_dark_mud_rocks: "assets/tiles/HD/tile_c02_wet_dark_mud_rocks_hd.png",
-  tile_c03_scrub_grass_gravel: "assets/tiles/HD/tile_c03_scrub_grass_gravel_hd.png",
-  tile_c04_dense_forest_litter: "assets/tiles/HD/tile_c04_dense_forest_litter_hd.png",
-  tile_c05_gravel_forest_path: "assets/tiles/HD/tile_c05_gravel_forest_path_hd.png",
-  tile_c06_overgrown_grass_stones: "assets/tiles/HD/tile_c06_overgrown_grass_stones_hd.png",
-  tile_c07_rocky_terrain_to_concrete: "assets/tiles/HD/tile_c07_rocky_terrain_to_concrete_hd.png",
-  tile_c08_sandy_dirt_tire_tracks: "assets/tiles/HD/tile_c08_sandy_dirt_tire_tracks_hd.png"
+const TILE_ASSETS = {
+  grass: [
+    "assets/tiles/HD/123x64/grass_1.png",
+    "assets/tiles/HD/123x64/grass_2.png",
+    "assets/tiles/HD/123x64/grass_3.png"
+  ],
+  stone: [
+    "assets/tiles/HD/123x64/stone_1.png",
+    "assets/tiles/HD/123x64/stone_2.png",
+    "assets/tiles/HD/123x64/stone_3.png"
+  ],
+  trans: [
+    "assets/tiles/HD/123x64/trans_1.png",
+    "assets/tiles/HD/123x64/trans_2.png",
+    "assets/tiles/HD/123x64/trans_3.png"
+  ]
 };
 
 const groundTileAssets = {
@@ -2470,19 +2445,20 @@ function scheduleGroundTileRedraw() {
 }
 
 function initGroundTileAssets() {
-  Object.entries(GROUND_TILE_PATHS).forEach(([key, srcPath]) => {
+  Object.values(TILE_ASSETS).flat().forEach((srcPath) => {
+    if (groundTileAssets.images[srcPath]) return;
     const img = new Image();
-    groundTileAssets.loaded[key] = false;
+    groundTileAssets.loaded[srcPath] = false;
     img.onload = () => {
-      groundTileAssets.loaded[key] = true;
+      groundTileAssets.loaded[srcPath] = true;
       scheduleGroundTileRedraw();
     };
     img.onerror = () => {
-      groundTileAssets.loaded[key] = false;
-      console.error(`[OPERATION ZERO] Tile HD não encontrado (${key}). Caminho: ${img.src}`);
+      groundTileAssets.loaded[srcPath] = false;
+      console.error(`[OPERATION ZERO] Tile não encontrado: ${img.src}`);
     };
     img.src = new URL(srcPath, document.baseURI).href;
-    groundTileAssets.images[key] = img;
+    groundTileAssets.images[srcPath] = img;
   });
 }
 
@@ -2492,191 +2468,79 @@ function cellHash(gx, gy, seed = 1) {
   return ((h ^ (h >> 16)) >>> 0);
 }
 
-function resolveGroundTileKey(battle, gx, gy, surfaceType) {
+function getBaseZoneCategory(battle, gx, gy, surfaceType) {
   const mIdx = battle ? battle.missionIndex : 0;
-  const tileType = battle && battle.grid && battle.grid[gy] ? battle.grid[gy][gx] : 0;
-  const h = cellHash(gx, gy, 7);
-
   if (mIdx === 0) {
-    // 1. Inserção Militar / Heliporto (Setor Sul: x=2..9, y=24..28)
-    if (gx >= 2 && gx <= 9 && gy >= 24 && gy <= 28) {
-      if ((gx === 5 || gx === 6) && (gy === 26 || gy === 27)) return "tile_e03_concrete_helipad_h";
-      if (gx === 4 || gx === 7) return "tile_e04_concrete_helipad_arc_marking";
-      if (gy === 24 || gy === 28) return "tile_e05_concrete_clearing_mud_rim_a";
-      if (gx === 2 || gx === 9) return "tile_e08_concrete_clearing_mud_rim_b";
-      return "tile_f04_runway_concrete_centerline";
+    // Zonas de pedra/betão: Heliporto (sudoeste), Acampamento (nordeste), Ravina rochosa (oeste), Zona de impacto (sudeste)
+    if (gx >= 2 && gx <= 9 && gy >= 24 && gy <= 28) return "stone";
+    if (gx >= 25 && gy <= 11) return "stone";
+    if (gx <= 9 && gy >= 12 && gy <= 21) return "stone";
+    if (gx >= 30 && gy >= 21) return "stone";
+    if (surfaceType === "concrete_sidewalk" || surfaceType === "rock_ridge" || surfaceType === "asphalt_road") {
+      return "stone";
     }
-    // Borda de transição do Heliporto para lama e floresta
-    if (gx >= 1 && gx <= 10 && gy >= 23 && gy <= 29) {
-      const rim = [
-        "tile_a05_concrete_to_mud_debris",
-        "tile_a07_concrete_forest_mud_tri_junction",
-        "tile_a08_concrete_to_mud_alt",
-        "tile_f01_concrete_clearing_mud_rim_c",
-        "tile_f02_concrete_clearing_tire_track_mud"
-      ];
-      return rim[h % rim.length];
-    }
-
-    // 2. Setor F — Local de Aterragem Alienígena e Crateras (Sudeste: x>=29, y>=20)
-    if (gx >= 29 && gy >= 20) {
-      if (gx >= 34 && gx <= 37 && gy >= 22 && gy <= 25) {
-        return h % 2 === 0 ? "tile_f03_concrete_helipad_arc_craters" : "tile_c02_wet_dark_mud_rocks";
-      }
-      const alienZone = [
-        "tile_c02_wet_dark_mud_rocks",
-        "tile_a01_mud_tire_tracks_deep",
-        "tile_d03_cracked_desert_tracks",
-        "tile_d04_cracked_arid_earth_scrub",
-        "tile_a03_mud_debris_crate"
-      ];
-      return alienZone[h % alienZone.length];
-    }
-
-    // 3. Setor B — Acampamento Militar Abandonado (Nordeste: x>=25, y<=11)
-    if (gx >= 25 && gy <= 11) {
-      if (surfaceType === "dirt_path") {
-        return h % 2 === 0 ? "tile_e06_concrete_tire_tracks_gravel" : "tile_f02_concrete_clearing_tire_track_mud";
-      }
-      if (gx >= 28 && gx <= 34 && gy >= 3 && gy <= 7) {
-        const campCore = [
-          "tile_e07_concrete_clearing_wide_mud_rim",
-          "tile_a02_concrete_cracked_yellow_line",
-          "tile_f07_taxiway_concrete_alpha_marking",
-          "tile_e06_concrete_tire_tracks_gravel"
-        ];
-        return campCore[h % campCore.length];
-      }
-      const campPerimeter = [
-        "tile_a05_concrete_to_mud_debris",
-        "tile_a08_concrete_to_mud_alt",
-        "tile_a03_mud_debris_crate",
-        "tile_c07_rocky_terrain_to_concrete",
-        "tile_a01_mud_tire_tracks_deep"
-      ];
-      return campPerimeter[h % campPerimeter.length];
-    }
-
-    // 4. Trilhos e Rotas Principais
-    if (surfaceType === "dirt_path") {
-      const paths = [
-        "tile_e02_sandy_trail_through_forest",
-        "tile_d07_forest_floor_dirt_trail",
-        "tile_c05_gravel_forest_path",
-        "tile_d05_sandy_ruts_pebbles",
-        "tile_d02_sandy_tire_tracks_clean"
-      ];
-      return paths[h % paths.length];
-    }
-
-    // 5. Setor C — Ravina Ocidental Rochosa (x<=10, y=12..21)
-    if (gx <= 10 && gy >= 12 && gy <= 21) {
-      if (tileType === 2 || h % 3 === 0) {
-        return h % 2 === 0 ? "tile_c01_rocky_debris_logs" : "tile_c02_wet_dark_mud_rocks";
-      }
-      const ravine = [
-        "tile_c03_scrub_grass_gravel",
-        "tile_c05_gravel_forest_path",
-        "tile_c06_overgrown_grass_stones",
-        "tile_a04_mud_scrub_bushes"
-      ];
-      return ravine[h % ravine.length];
-    }
-
-    // 6. Setor D — Clareira Central Aberta (x=12..27, y=10..20)
-    if (gx >= 12 && gx <= 27 && gy >= 10 && gy <= 20) {
-      // Bordas da clareira misturam com solo de floresta
-      if (gx <= 13 || gx >= 26 || gy <= 11 || gy >= 19) {
-        const border = [
-          "tile_d08_forest_litter_to_sand",
-          "tile_e01_sandy_clearing_forest_border",
-          "tile_d07_forest_floor_dirt_trail",
-          "tile_a06_mud_to_forest_transition"
-        ];
-        return border[h % border.length];
-      }
-      const clearing = [
-        "tile_d01_sandy_tracks_grass_tufts",
-        "tile_d02_sandy_tire_tracks_clean",
-        "tile_d04_cracked_arid_earth_scrub",
-        "tile_d05_sandy_ruts_pebbles",
-        "tile_d06_dry_cracked_mud_tufts",
-        "tile_c08_sandy_dirt_tire_tracks"
-      ];
-      return clearing[h % clearing.length];
-    }
-
-    // 7. Setores A & E — Floresta Norte e Floresta Sul
-    if (tileType === 2) return "tile_c01_rocky_debris_logs";
-    if (tileType === 4) return "tile_a03_mud_debris_crate";
-    const forest = [
-      "tile_c04_dense_forest_litter",
-      "tile_c04_dense_forest_litter",
-      "tile_c06_overgrown_grass_stones",
-      "tile_c03_scrub_grass_gravel",
-      "tile_a06_mud_to_forest_transition",
-      "tile_a04_mud_scrub_bushes",
-      "tile_d07_forest_floor_dirt_trail"
-    ];
-    return forest[h % forest.length];
+    return "grass";
   }
-
-  // Missões seguintes (urbanas / aeródromo / industriais)
-  if (surfaceType === "asphalt_road") {
-    const rwy = [
-      "tile_f04_runway_concrete_centerline",
-      "tile_f07_taxiway_concrete_alpha_marking",
-      "tile_a02_concrete_cracked_yellow_line",
-      "tile_f05_runway_concrete_threshold_stripes"
-    ];
-    return rwy[h % rwy.length];
+  if (
+    surfaceType === "asphalt_road" ||
+    surfaceType === "concrete_sidewalk" ||
+    surfaceType === "industrial_yard" ||
+    surfaceType === "rock_ridge"
+  ) {
+    return "stone";
   }
-  if (surfaceType === "concrete_sidewalk") {
-    return h % 2 === 0 ? "tile_e07_concrete_clearing_wide_mud_rim" : "tile_e06_concrete_tire_tracks_gravel";
-  }
-  if (surfaceType === "industrial_yard") {
-    const ind = [
-      "tile_f03_concrete_helipad_arc_craters",
-      "tile_f02_concrete_clearing_tire_track_mud",
-      "tile_a05_concrete_to_mud_debris",
-      "tile_c07_rocky_terrain_to_concrete"
-    ];
-    return ind[h % ind.length];
-  }
-  const generic = [
-    "tile_d01_sandy_tracks_grass_tufts",
-    "tile_c03_scrub_grass_gravel",
-    "tile_a01_mud_tire_tracks_deep",
-    "tile_d06_dry_cracked_mud_tufts"
-  ];
-  return generic[h % generic.length];
+  return "grass";
 }
 
-function drawClippedGroundTile(ctx, sx, sy, w, h, fallbackColor, tileKey) {
-  const hw = w * 0.5;
-  const hh = h * 0.5;
-  const img = tileKey ? groundTileAssets.images[tileKey] : null;
-  const isReady = Boolean(tileKey && groundTileAssets.loaded[tileKey] && img && img.complete && img.naturalWidth > 0);
+function resolveGroundTilePath(battle, gx, gy, surfaceType) {
+  const ownZone = getBaseZoneCategory(battle, gx, gy, surfaceType);
+  const dirs = [
+    [1, 0], [-1, 0], [0, 1], [0, -1]
+  ];
+  let touchesDifferentZone = false;
+  for (const [dx, dy] of dirs) {
+    const nx = gx + dx;
+    const ny = gy + dy;
+    if (nx >= 0 && nx < GRID_W && ny >= 0 && ny < GRID_H) {
+      const neighborSurface = getCellTerrainSurface(battle, nx, ny);
+      const neighborZone = getBaseZoneCategory(battle, nx, ny, neighborSurface);
+      if (neighborZone !== ownZone) {
+        touchesDifferentZone = true;
+        break;
+      }
+    }
+  }
+
+  // Trilhos de terra batida e bordas entre zonas usam os tiles de transição (trans_1..3)
+  const category = (surfaceType === "dirt_path" || surfaceType === "dirt_road" || touchesDifferentZone)
+    ? "trans"
+    : ownZone;
+
+  const list = TILE_ASSETS[category] || TILE_ASSETS.grass;
+  const index = Math.abs(gx * 73 + gy * 37) % list.length;
+  return list[index];
+}
+
+function drawClippedGroundTile(ctx, sx, sy, w, h, fallbackColor, tilePath) {
+  const img = tilePath ? groundTileAssets.images[tilePath] : null;
+  const isReady = Boolean(tilePath && groundTileAssets.loaded[tilePath] && img && img.complete && img.naturalWidth > 0);
 
   if (!isReady) {
     drawIsoDiamond(ctx, sx, sy, w + 2.4, h + 1.6, fallbackColor, null, 0);
     return false;
   }
 
-  // Ligeira sobreposição (+2.4px / +1.4px) elimina linhas pretas sub-pixel em zoom no telemóvel
-  const padW = 2.4;
-  const padH = 1.4;
-  ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(sx, sy - hh - padH * 0.5);
-  ctx.lineTo(sx + hw + padW * 0.5, sy);
-  ctx.lineTo(sx, sy + hh + padH * 0.5);
-  ctx.lineTo(sx - hw - padW * 0.5, sy);
-  ctx.closePath();
-  ctx.clip();
+  // Os novos tiles (128x115px) têm 64px de losango superior (proporção 2:1) + ~51px de espessura 3D abaixo.
+  // Escalamos a largura do sprite para encaixar na célula isométrica (w) e preservamos a proporção exata da altura 3D.
+  const padW = 1.6;
+  const drawW = w + padW;
+  const aspect = img.naturalHeight / Math.max(1, img.naturalWidth);
+  const drawH = drawW * aspect;
 
-  ctx.drawImage(img, sx - (w + padW) * 0.5, sy - (h + padH) * 0.5, w + padW, h + padH);
-  ctx.restore();
+  // O vértice superior do losango está em (sy - h * 0.5).
+  // Desenhamos sem recortar para que a espessura 3D inferior apareça completa.
+  const topY = sy - h * 0.5 - 0.8;
+  ctx.drawImage(img, sx - drawW * 0.5, topY, drawW, drawH);
   return true;
 }
 
@@ -2722,8 +2586,8 @@ function drawIsoTerrainColumn(ctx, sx, sy, w, h, elev, surfaceType, gx, gy, canM
   const pair = palette[surfaceType] || palette.tactical_earth;
   const baseFill = pair[hash % pair.length];
 
-  const tileKey = resolveGroundTileKey(state.battle, gx, gy, surfaceType);
-  const drewSpriteTile = drawClippedGroundTile(ctx, sx, sy, w, h, baseFill, tileKey);
+  const tilePath = resolveGroundTilePath(state.battle, gx, gy, surfaceType);
+  const drewSpriteTile = drawClippedGroundTile(ctx, sx, sy, w, h, baseFill, tilePath);
 
   // Texturas e detalhes realistas de terreno (usados como fallback ou em pisos urbanos sem sprite)
   if (!drewSpriteTile) {
