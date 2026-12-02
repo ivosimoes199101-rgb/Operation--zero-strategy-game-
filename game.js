@@ -2411,25 +2411,26 @@ function drawContinuousTerrainBackdrop(ctx, battle, m) {
 // ===========================================================================
 const TILE_ASSETS = {
   grass: [
-    "assets/tiles/HD/123x64/grass_1.png",
-    "assets/tiles/HD/123x64/grass_2.png",
-    "assets/tiles/HD/123x64/grass_3.png"
+    "assets/tiles/HD/128x64/grass_1.png",
+    "assets/tiles/HD/128x64/grass_2.png",
+    "assets/tiles/HD/128x64/grass_3.png"
   ],
   stone: [
-    "assets/tiles/HD/123x64/stone_1.png",
-    "assets/tiles/HD/123x64/stone_2.png",
-    "assets/tiles/HD/123x64/stone_3.png"
+    "assets/tiles/HD/128x64/stone_1.png",
+    "assets/tiles/HD/128x64/stone_2.png",
+    "assets/tiles/HD/128x64/stone_3.png"
   ],
   trans: [
-    "assets/tiles/HD/123x64/trans_1.png",
-    "assets/tiles/HD/123x64/trans_2.png",
-    "assets/tiles/HD/123x64/trans_3.png"
+    "assets/tiles/HD/128x64/trans_1.png",
+    "assets/tiles/HD/128x64/trans_2.png",
+    "assets/tiles/HD/128x64/trans_3.png"
   ]
 };
 
 const groundTileAssets = {
   images: {},
   loaded: {},
+  failed: [],
   renderScheduled: false
 };
 
@@ -2455,11 +2456,20 @@ function initGroundTileAssets() {
     };
     img.onerror = () => {
       groundTileAssets.loaded[srcPath] = false;
-      console.error(`[OPERATION ZERO] Tile não encontrado: ${img.src}`);
+      groundTileAssets.failed.push(srcPath);
+      if (typeof addBattleLog === "function") {
+        addBattleLog(`Erro ao carregar tile: ${srcPath}`);
+      }
     };
-    img.src = new URL(srcPath, document.baseURI).href;
+    img.src = srcPath;
     groundTileAssets.images[srcPath] = img;
   });
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initGroundTileAssets);
+} else {
+  initGroundTileAssets();
 }
 
 function cellHash(gx, gy, seed = 1) {
