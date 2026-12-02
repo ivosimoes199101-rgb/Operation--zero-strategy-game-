@@ -1919,7 +1919,9 @@ function centerCameraOnUnit(unit) {
   const desiredOriginY = m.h * 0.44 - isoY;
   const camX = b.camera ? b.camera.x : 0;
   const camY = b.camera ? b.camera.y : 0;
-  const cameraOffsetX = (camX - camY) * (m.tileW * 0.5);
+  // Subtrair a projeção horizontal da origem da câmara mantém a janela visível.
+  // O sinal anterior empurrava o mapa para fora do canvas quando camera.y > camera.x.
+  const cameraOffsetX = -(camX - camY) * (m.tileW * 0.5);
   const cameraOffsetY = -(camX + camY) * (m.tileH * 0.5);
   b.targetPanX = desiredOriginX - m.baseOriginX - cameraOffsetX;
   b.targetPanY = desiredOriginY - m.baseOriginY - cameraOffsetY;
@@ -2102,8 +2104,10 @@ function resetBattleView() {
     return;
   }
   b.targetZoom = 1.72;
-  b.targetPanX = 155;
-  b.targetPanY = -44;
+  // Na missão 01, a câmara já é posicionada pela grelha 40x30.
+  // Repor pan a zero mantém a zona de inserção dentro do ecrã.
+  b.targetPanX = b.missionIndex === 0 ? 0 : 155;
+  b.targetPanY = b.missionIndex === 0 ? 0 : -44;
   ensureSmoothCameraLoop();
 }
 
@@ -2140,7 +2144,9 @@ function getIsoMetrics(canvas, ignoreBattlePan = false) {
   const panY = (!ignoreBattlePan && b && typeof b.panY === "number") ? b.panY : 0;
   const camX = (!ignoreBattlePan && b && b.camera) ? b.camera.x : 0;
   const camY = (!ignoreBattlePan && b && b.camera) ? b.camera.y : 0;
-  const cameraOffsetX = (camX - camY) * (tileW * 0.5);
+  // Subtrair a projeção horizontal da origem da câmara mantém a janela visível.
+  // O sinal anterior empurrava o mapa para fora do canvas quando camera.y > camera.x.
+  const cameraOffsetX = -(camX - camY) * (tileW * 0.5);
   const cameraOffsetY = -(camX + camY) * (tileH * 0.5);
 
   return {
