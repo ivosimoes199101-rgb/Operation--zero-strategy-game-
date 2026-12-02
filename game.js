@@ -2410,10 +2410,12 @@ function drawContinuousTerrainBackdrop(ctx, battle, m) {
 // MÓDULO DE TILES MODULARES (RECORTE ISOMÉTRICO + FALLBACK PROCEDURAL)
 // ===========================================================================
 const GROUND_TILE_PATHS = {
-  mud: "assets/tiles/mud.png",
-  moss: "assets/tiles/moss.png",
-  path: "assets/tiles/path.png",
-  stone: "assets/tiles/stone.png"
+  // Ficheiros reais dos pacotes de tiles fornecidos (versão HD 512x256).
+  mud: "assets/tiles/HD/tile_a01_mud_tire_tracks_deep_hd.png",
+  moss: "assets/tiles/HD/tile_c04_dense_forest_litter_hd.png",
+  path: "assets/tiles/HD/tile_e02_sandy_trail_through_forest_hd.png",
+  stone: "assets/tiles/HD/tile_c01_rocky_debris_logs_hd.png",
+  concrete: "assets/tiles/HD/tile_a02_concrete_cracked_yellow_line_hd.png"
 };
 
 const groundTileAssets = {
@@ -2433,8 +2435,10 @@ function initGroundTileAssets() {
     };
     img.onerror = () => {
       groundTileAssets.loaded[key] = false;
+      console.error(`[OPERATION ZERO] Tile não encontrado (${key}). Caminho tentado: ${img.src}`);
     };
-    img.src = srcPath;
+    // Resolve a partir da raiz da página e evita cache de PNG antigo no GitHub Pages.
+    img.src = new URL(srcPath, document.baseURI).href;
     groundTileAssets.images[key] = img;
   });
 }
@@ -2445,7 +2449,7 @@ function resolveGroundTileKey(battle, gx, gy, surfaceType) {
   if (surfaceType === "rock_ridge" || tileType === 2) return "stone";
   if (surfaceType === "forest_ground") return "moss";
   if (surfaceType === "tactical_earth" || tileType === 4) return "mud";
-  if (surfaceType === "asphalt_road" || surfaceType === "concrete_sidewalk" || surfaceType === "industrial_yard") return null;
+  if (surfaceType === "asphalt_road" || surfaceType === "concrete_sidewalk" || surfaceType === "industrial_yard") return "concrete";
   return "moss";
 }
 
@@ -2469,9 +2473,10 @@ function drawClippedGroundTile(ctx, sx, sy, w, h, fallbackColor, tileKey) {
   ctx.closePath();
   ctx.clip();
 
-  const drawW = w * 1.18;
-  const drawH = h * 2.15;
-  ctx.drawImage(img, sx - drawW * 0.5, sy - drawH * 0.52, drawW, drawH);
+  // PNGs fornecidos têm proporção 2:1 (512x256); desenhar sem deformar.
+  const drawW = w;
+  const drawH = h;
+  ctx.drawImage(img, sx - drawW * 0.5, sy - drawH * 0.5, drawW, drawH);
   ctx.restore();
   return true;
 }
@@ -4355,12 +4360,10 @@ function _renderBattleInner(b) {
     const isForestMission = b.missionIndex === 0;
 
     // 1. Terreno contínuo 2.5D sem linhas de grelha permanentes (Y-sorting)
-    for (let sum = 0; sum <= ISO_VIEW_W + ISO_VIEW_H - 2; sum++) {
-      for (let vy = 0; vy < ISO_VIEW_H; vy++) {
-        const vx = sum - vy;
-        if (vx < 0 || vx >= ISO_VIEW_W) continue;
-        const gx = b.camera.x + vx;
-        const gy = b.camera.y + vy;
+    for (let sum = 0; sum <= GRID_W + GRID_H - 2; sum++) {
+      for (let gy = 0; gy < GRID_H; gy++) {
+        const gx = sum - gy;
+        if (gx < 0 || gx >= GRID_W) continue;
         const { sx, sy, elev } = worldToIso(gx, gy, b, m);
 
         const tileType = b.grid[gy][gx];
@@ -4439,12 +4442,10 @@ function _renderBattleInner(b) {
     }
 
     // 3. Y-Sorting de edifícios, obstáculos, caixas, soldados 2D e alienígenas 2D
-    for (let sum = 0; sum <= ISO_VIEW_W + ISO_VIEW_H - 2; sum++) {
-      for (let vy = 0; vy < ISO_VIEW_H; vy++) {
-        const vx = sum - vy;
-        if (vx < 0 || vx >= ISO_VIEW_W) continue;
-        const gx = b.camera.x + vx;
-        const gy = b.camera.y + vy;
+    for (let sum = 0; sum <= GRID_W + GRID_H - 2; sum++) {
+      for (let gy = 0; gy < GRID_H; gy++) {
+        const gx = sum - gy;
+        if (gx < 0 || gx >= GRID_W) continue;
         const { sx, sy } = worldToIso(gx, gy, b, m);
 
         const tileType = b.grid[gy][gx];
@@ -5997,12 +5998,10 @@ if (__ozOrigRenderBattleInner) {
     const maxMoveRange = getUnitMoveRange(selUnit);
     const isForestMission = b.missionIndex === 0;
 
-    for (let sum = 0; sum <= ISO_VIEW_W + ISO_VIEW_H - 2; sum++) {
-      for (let vy = 0; vy < ISO_VIEW_H; vy++) {
-        const vx = sum - vy;
-        if (vx < 0 || vx >= ISO_VIEW_W) continue;
-        const gx = b.camera.x + vx;
-        const gy = b.camera.y + vy;
+    for (let sum = 0; sum <= GRID_W + GRID_H - 2; sum++) {
+      for (let gy = 0; gy < GRID_H; gy++) {
+        const gx = sum - gy;
+        if (gx < 0 || gx >= GRID_W) continue;
         const { sx, sy, elev } = worldToIso(gx, gy, b, shakenM);
 
         const tileType = b.grid[gy][gx];
@@ -6081,12 +6080,10 @@ if (__ozOrigRenderBattleInner) {
       ctx.restore();
     }
 
-    for (let sum = 0; sum <= ISO_VIEW_W + ISO_VIEW_H - 2; sum++) {
-      for (let vy = 0; vy < ISO_VIEW_H; vy++) {
-        const vx = sum - vy;
-        if (vx < 0 || vx >= ISO_VIEW_W) continue;
-        const gx = b.camera.x + vx;
-        const gy = b.camera.y + vy;
+    for (let sum = 0; sum <= GRID_W + GRID_H - 2; sum++) {
+      for (let gy = 0; gy < GRID_H; gy++) {
+        const gx = sum - gy;
+        if (gx < 0 || gx >= GRID_W) continue;
         const { sx, sy } = worldToIso(gx, gy, b, shakenM);
 
         const tileType = b.grid[gy][gx];
