@@ -1,5 +1,5 @@
 // ============================================================================
-// OPERATION ZERO — TACTICAL COMMAND SYSTEM (game_3.js)
+// OPERATION ZERO — TACTICAL COMMAND SYSTEM (game_4.js)
 // Compatível com index.html, 12 Operacionais, Base ZERO, Combate 40x30 (janela 14x12),
 // Campanha de 12 Missões (4 Capítulos), Inimigos Xeno, Granadas e 4 Finais.
 // ============================================================================
@@ -2666,31 +2666,47 @@ function resolveGroundTilePath(battle, gx, gy, surfaceType) {
 
   const category = touchesDifferentZone ? "trans" : ownZone;
   const list = TILE_ASSETS[category] || TILE_ASSETS.grass;
-  const index = Math.abs(gx * 73 + gy * 37) % list.length;
+  const index = cellHash(gx, gy, 97) % list.length;
   return list[index];
 }
 
-function drawClippedGroundTile(ctx, sx, sy, w, h, fallbackColor, tilePath) {
+function drawClippedGroundTile(ctx, sx, sy, w, h, fallbackColor, tilePath, gx = 0, gy = 0) {
   const img = tilePath ? groundTileAssets.images[tilePath] : null;
   const isReady = Boolean(tilePath && groundTileAssets.loaded[tilePath] && img && img.complete && img.naturalWidth > 0);
 
   if (!isReady) {
-    drawIsoDiamond(ctx, sx, sy, w, h, fallbackColor, null, 0);
+    drawIsoDiamond(ctx, sx, sy, w + 1.8, h + 1.0, fallbackColor, null, 0);
     return false;
   }
 
-  // O losango superior do sprite tem proporção exata 2:1 (largura = w, altura = w * 0.5 = h).
-  // Mantemos drawW = w + 0.6 para anti-aliasing sem invadir as células vizinhas.
-  const drawW = w + 0.6;
+  // Sobreposição subtil de 2.4px para fundir perfeitamente os tiles e eliminar linhas/fendas pretas entre losangos
+  const drawW = w + 2.4;
   const aspect = img.naturalHeight / Math.max(1, img.naturalWidth);
   const drawH = drawW * aspect;
 
-  // Alinha o vértice norte do losango com (sy - h * 0.5) e compensa margem superior transparente se existir.
-  const TRIM_TOP = 0.0;
+  // Alinha o vértice norte do losango com (sy - h * 0.5)
   const extraH = Math.max(0, drawH - h);
-  const topY = (sy - h * 0.5) - (extraH * TRIM_TOP);
+  const topY = (sy - h * 0.5) - (extraH * 0.08);
 
-  ctx.drawImage(img, sx - drawW * 0.5, topY, drawW, drawH);
+  // Variação orgânica determinística (espelhamento horizontal em tiles simétricos) para quebrar repetições em escada
+  const isSymmetricTile =
+    tilePath.includes("grass_") ||
+    tilePath.includes("stone_") ||
+    tilePath.includes("trans_") ||
+    tilePath.includes("tile_dirt_0") ||
+    tilePath.includes("tile_asphalt_0") ||
+    tilePath.includes("tile_alien_soil");
+  const mirrorX = isSymmetricTile && ((cellHash(gx, gy, 79) & 1) === 1);
+
+  if (mirrorX) {
+    ctx.save();
+    ctx.translate(sx, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(img, -drawW * 0.5, topY, drawW, drawH);
+    ctx.restore();
+  } else {
+    ctx.drawImage(img, sx - drawW * 0.5, topY, drawW, drawH);
+  }
   return true;
 }
 
@@ -2737,7 +2753,7 @@ function drawIsoTerrainColumn(ctx, sx, sy, w, h, elev, surfaceType, gx, gy, canM
   const baseFill = pair[hash % pair.length];
 
   const tilePath = resolveGroundTilePath(state.battle, gx, gy, surfaceType);
-  const drewSpriteTile = drawClippedGroundTile(ctx, sx, sy, w, h, baseFill, tilePath);
+  const drewSpriteTile = drawClippedGroundTile(ctx, sx, sy, w, h, baseFill, tilePath, gx, gy);
 
   // Texturas e detalhes realistas de terreno (usados como fallback ou em pisos urbanos sem sprite)
   if (!drewSpriteTile) {
@@ -2912,59 +2928,82 @@ function drawIsoCoverBlock(ctx, sx, sy, w, h, wallH, tileType, isForestMission =
   ctx.fill();
   ctx.restore();
 
-  // 1. ÁRVORES REALISTAS EM CAMADAS (PINHEIROS E ÁRVORES DE FLORESTA)
+  // 1. ÁRVORES REALISTAS COM RAMAGEM IRREGULAR, TEXTURA DE FOLHAGEM E SOMBRA PROJETADA (XCOM 2)
   if (isBuilding && isForestMission) {
     ctx.save();
-    const treeScale = 0.88 + (hVal % 5) * 0.07;
-    const trunkH = effWallH * 1.15 * treeScale;
-    const trunkW = Math.max(3.5, chw * 0.16 * treeScale);
+    const treeScale = 0.86 + (hVal % 5) * 0.08;
+    const lean = ((hVal % 3) - 1) * 1.6;
+    const trunkH = effWallH * 1.45 * treeScale;
+    const trunkW = Math.max(3.2, chw * 0.14 * treeScale);
 
-    // Tronco texturizado com sombra lateral
-    ctx.fillStyle = "#3b2818";
+    // Sombra direcional longa da copa e do tronco no chão
     ctx.beginPath();
-    ctx.moveTo(sx - trunkW * 1.3, sy + chh * 0.12);
-    ctx.lineTo(sx - trunkW * 0.55, sy - trunkH);
-    ctx.lineTo(sx + trunkW * 0.55, sy - trunkH);
-    ctx.lineTo(sx + trunkW * 1.3, sy + chh * 0.12);
+    ctx.ellipse(sx + cw * 0.42, sy + ch * 0.22, cw * 0.68 * treeScale, ch * 0.36 * treeScale, -0.32, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(4, 9, 6, 0.48)";
+    ctx.fill();
+
+    // Raízes e tronco com casca texturizada e lado sombreado
+    ctx.fillStyle = "#342214";
+    ctx.beginPath();
+    ctx.moveTo(sx - trunkW * 1.5, sy + chh * 0.14);
+    ctx.lineTo(sx + lean - trunkW * 0.45, sy - trunkH);
+    ctx.lineTo(sx + lean + trunkW * 0.45, sy - trunkH);
+    ctx.lineTo(sx + trunkW * 1.5, sy + chh * 0.14);
     ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = "#22160c";
+    ctx.fillStyle = "#1c1109";
     ctx.beginPath();
-    ctx.moveTo(sx, sy + chh * 0.12);
-    ctx.lineTo(sx, sy - trunkH);
-    ctx.lineTo(sx + trunkW * 0.55, sy - trunkH);
-    ctx.lineTo(sx + trunkW * 1.3, sy + chh * 0.12);
+    ctx.moveTo(sx, sy + chh * 0.14);
+    ctx.lineTo(sx + lean, sy - trunkH);
+    ctx.lineTo(sx + lean + trunkW * 0.45, sy - trunkH);
+    ctx.lineTo(sx + trunkW * 1.5, sy + chh * 0.14);
     ctx.closePath();
     ctx.fill();
 
-    // Coníferas / Pinheiros em camadas sobrepostas (estilo XCOM 2 / referência)
-    const layers = [
-      { yOff: 0.22, rx: cw * 0.48 * treeScale, ry: ch * 0.55 * treeScale, dark: "#132618", mid: "#1d3a24", light: "#2d5736" },
-      { yOff: 0.48, rx: cw * 0.40 * treeScale, ry: ch * 0.48 * treeScale, dark: "#162d1c", mid: "#23462c", light: "#356640" },
-      { yOff: 0.72, rx: cw * 0.31 * treeScale, ry: ch * 0.40 * treeScale, dark: "#1b3622", mid: "#2b5435", light: "#3f774c" },
-      { yOff: 0.94, rx: cw * 0.20 * treeScale, ry: ch * 0.30 * treeScale, dark: "#214229", mid: "#346440", light: "#4a8959" }
+    // Tufos irregulares de conífera/pinheiro (sem formas lisas de cartoon)
+    const tiers = [
+      { yOff: 0.24, spread: cw * 0.46 * treeScale, hTier: ch * 0.62 * treeScale, tufts: 11 },
+      { yOff: 0.44, spread: cw * 0.39 * treeScale, hTier: ch * 0.56 * treeScale, tufts: 9 },
+      { yOff: 0.64, spread: cw * 0.30 * treeScale, hTier: ch * 0.48 * treeScale, tufts: 8 },
+      { yOff: 0.82, spread: cw * 0.20 * treeScale, hTier: ch * 0.40 * treeScale, tufts: 6 },
+      { yOff: 0.98, spread: cw * 0.10 * treeScale, hTier: ch * 0.30 * treeScale, tufts: 4 }
     ];
 
-    layers.forEach((L) => {
-      const ly = sy - trunkH * L.yOff;
-      // Base sombreada da camada
-      ctx.fillStyle = L.dark;
-      ctx.beginPath();
-      ctx.ellipse(sx + 2, ly + 2, L.rx, L.ry, 0, 0, Math.PI * 2);
-      ctx.fill();
+    tiers.forEach((tier, tIdx) => {
+      const cy = sy - trunkH * tier.yOff;
+      const cx = sx + lean * tier.yOff;
 
-      // Volume principal de folhagem
-      ctx.fillStyle = L.mid;
-      ctx.beginPath();
-      ctx.ellipse(sx - 1, ly, L.rx * 0.92, L.ry * 0.90, 0, 0, Math.PI * 2);
-      ctx.fill();
+      // Sub-tufos orgânicos com variação de luz (topo-esquerdo) e sombra profunda (base-direita)
+      for (let i = 0; i < tier.tufts; i++) {
+        const ang = (Math.PI * 2 * i) / tier.tufts + (hVal + tIdx) * 0.41;
+        const radScale = 0.55 + ((cellHash(gx + i, gy + tIdx, 53) % 45) / 100);
+        const tx = cx + Math.cos(ang) * tier.spread * radScale;
+        const ty = cy + Math.sin(ang) * tier.hTier * 0.52 * radScale + Math.abs(Math.cos(ang)) * 2.2;
+        const rx = tier.spread * (0.28 + (i % 3) * 0.06);
+        const ry = tier.hTier * (0.26 + (i % 2) * 0.06);
 
-      // Realce iluminado no topo-esquerdo
-      ctx.fillStyle = L.light;
-      ctx.beginPath();
-      ctx.ellipse(sx - L.rx * 0.24, ly - L.ry * 0.20, L.rx * 0.52, L.ry * 0.48, -0.2, 0, Math.PI * 2);
-      ctx.fill();
+        // Sombra profunda do tufo
+        ctx.fillStyle = "#0e1d12";
+        ctx.beginPath();
+        ctx.ellipse(tx + 1.5, ty + 2.0, rx, ry, ang * 0.25, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Folhagem média
+        const isLitSide = Math.cos(ang) < 0.15 && Math.sin(ang) < 0.35;
+        ctx.fillStyle = isLitSide ? "#26472c" : "#18301d";
+        ctx.beginPath();
+        ctx.ellipse(tx, ty, rx * 0.92, ry * 0.88, ang * 0.25, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Micro-agulhas / realces orgânicos no lado iluminado
+        if (isLitSide) {
+          ctx.fillStyle = "#365f3d";
+          ctx.beginPath();
+          ctx.ellipse(tx - rx * 0.22, ty - ry * 0.22, rx * 0.48, ry * 0.44, -0.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
     });
 
     ctx.restore();
