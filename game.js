@@ -828,7 +828,7 @@ function setTacticalViewportLock(active) {
       /* Cartão Contextual de Alvo Inimigo (Sem Sobreposição com Barra Superior ou Dock) */
       #oz-xcom-combat-card {
         position: absolute !important;
-        top: max(92px, calc(env(safe-area-inset-top) + 86px)) !important;
+        top: max(118px, calc(env(safe-area-inset-top) + 112px)) !important;
         right: max(8px, env(safe-area-inset-right)) !important;
         z-index: 23 !important;
         width: min(210px, 52vw) !important;
@@ -2675,20 +2675,21 @@ function drawClippedGroundTile(ctx, sx, sy, w, h, fallbackColor, tilePath) {
   const isReady = Boolean(tilePath && groundTileAssets.loaded[tilePath] && img && img.complete && img.naturalWidth > 0);
 
   if (!isReady) {
-    drawIsoDiamond(ctx, sx, sy, w + 2.4, h + 1.6, fallbackColor, null, 0);
+    drawIsoDiamond(ctx, sx, sy, w, h, fallbackColor, null, 0);
     return false;
   }
 
-  // Os novos tiles (128x115px) têm 64px de losango superior (proporção 2:1) + ~51px de espessura 3D abaixo.
-  // Escalamos a largura do sprite para encaixar na célula isométrica (w) e preservamos a proporção exata da altura 3D.
-  const padW = 1.6;
-  const drawW = w + padW;
+  // O losango superior do sprite tem proporção exata 2:1 (largura = w, altura = w * 0.5 = h).
+  // Mantemos drawW = w + 0.6 para anti-aliasing sem invadir as células vizinhas.
+  const drawW = w + 0.6;
   const aspect = img.naturalHeight / Math.max(1, img.naturalWidth);
   const drawH = drawW * aspect;
 
-  // O vértice superior do losango está em (sy - h * 0.5).
-  // Desenhamos sem recortar para que a espessura 3D inferior apareça completa.
-  const topY = sy - h * 0.5 - 0.8;
+  // Alinha o vértice norte do losango com (sy - h * 0.5) e compensa margem superior transparente se existir.
+  const TRIM_TOP = 0.0;
+  const extraH = Math.max(0, drawH - h);
+  const topY = (sy - h * 0.5) - (extraH * TRIM_TOP);
+
   ctx.drawImage(img, sx - drawW * 0.5, topY, drawW, drawH);
   return true;
 }
