@@ -1804,8 +1804,8 @@ function startMission(mission, missionIndex = 0) {
     phase: "player",
     mode: "normal",
     camera: { x: 0, y: 0 },
-    zoom: 0.88,
-    targetZoom: 0.88,
+    zoom: 1.0,
+    targetZoom: 1.0,
     panX: 0,
     panY: 0,
     targetPanX: 0,
@@ -2024,7 +2024,7 @@ function addBattleLog(msg) {
 
 function getBattleZoom(battle) {
   if (!battle || typeof battle.zoom !== "number" || Number.isNaN(battle.zoom)) return 1.0;
-  return Math.max(0.38, Math.min(2.2, battle.zoom));
+  return Math.max(0.22, Math.min(2.8, battle.zoom));
 }
 
 function clampBattlePan(battle, m) {
@@ -2062,7 +2062,7 @@ function setBattleZoom(deltaOrFactor, anchorPx = null, anchorPy = null) {
   let nextZoom = typeof deltaOrFactor === "number" && deltaOrFactor < 0.25 && deltaOrFactor > -0.25
     ? oldZoom + deltaOrFactor
     : deltaOrFactor;
-  nextZoom = Math.max(0.38, Math.min(2.2, Number(nextZoom.toFixed(2))));
+  nextZoom = Math.max(0.22, Math.min(2.8, Number(nextZoom.toFixed(2))));
   if (nextZoom === oldZoom) return;
 
   b.targetZoom = nextZoom;
@@ -2095,7 +2095,7 @@ function resetBattleView() {
   if (!b) return;
   // Vista geral: enquadra a grelha completa 40x30, sem selecionar um setor.
   b.camera = { x: 0, y: 0 };
-  b.targetZoom = 0.88;
+  b.targetZoom = 0.24;
   b.targetPanX = 0;
   b.targetPanY = 0;
   ensureSmoothCameraLoop();
@@ -2108,19 +2108,18 @@ function getIsoMetrics(canvas, ignoreBattlePan = false) {
   const b = state.battle;
   const zoom = getBattleZoom(b);
 
-  // A escala base é calculada para a grelha COMPLETA 40x30 caber na vista geral.
-  // A projeção ocupa (40+30)/2 tiles em largura e (40+30)/4 tiles em altura.
-  const mapWidthInTiles = (GRID_W + GRID_H) * 0.5;
-  const mapHeightInTiles = (GRID_W + GRID_H) * 0.25;
-  const fitByWidth = (w - 24) / mapWidthInTiles;
-  const fitByHeight = (h - 72) / mapHeightInTiles;
-  const baseTileW = Math.max(5.5, Math.min(42, fitByWidth, fitByHeight));
-  const tileW = Math.max(5.5, baseTileW * zoom);
+  // Escala base tática (estilo XCOM / Gears Tactics):
+  // tiles grandes durante o combate; a vista geral é ativada pelo botão MAPA
+  // através de um zoom reduzido, sem encolher permanentemente a grelha.
+  const tacticalTileW = Math.max(28, Math.min(42, w / 10.5));
+  const baseTileW = tacticalTileW;
+  const tileW = Math.max(6, baseTileW * zoom);
   const tileH = tileW * 0.5;
   const wallH = Math.max(3, tileH * 1.05);
   const boardPixelH = (GRID_W + GRID_H) * tileH * 0.5;
 
-  // Centra o losango total 40x30 no canvas, não uma janela parcial 14x12.
+  // Mantém a origem do mapa completa; a câmara tática mostra uma zona próxima
+  // e o botão MAPA afasta para a vista geral dos 40x30 tiles.
   const baseOriginX = w * 0.5 + (GRID_H - GRID_W) * (tileW * 0.25);
   const baseOriginY = (h - boardPixelH) * 0.5 + tileH * 0.5;
   const panX = (!ignoreBattlePan && b && typeof b.panX === "number") ? b.panX : 0;
@@ -4075,7 +4074,7 @@ function ensureIsoCanvasStage(gridEl) {
         const pInfo = getPinchInfo();
         if (pInfo && pinchStartDist > 4) {
           const factor = pInfo.dist / pinchStartDist;
-          const targetZoom = Math.max(0.38, Math.min(2.2, Number((pinchStartZoom * factor).toFixed(2))));
+          const targetZoom = Math.max(0.22, Math.min(2.8, Number((pinchStartZoom * factor).toFixed(2))));
           const panDeltaX = pInfo.midX - pinchLastMidX;
           const panDeltaY = pInfo.midY - pinchLastMidY;
           pinchLastMidX = pInfo.midX;
