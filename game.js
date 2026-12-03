@@ -2130,7 +2130,8 @@ function getIsoMetrics(canvas, ignoreBattlePan = false) {
   const baseTileW = Math.max(36, Math.min(upperCap, Math.min(maxTileWByWidth, maxTileWByHeight)));
   const tileW = Math.max(32, baseTileW * zoom);
   // Perspetiva isométrica 2.5D cinematográfica estilo XCOM 2
-  const tileH = Math.max(13, tileW * 0.40);
+  // Proporção isométrica exata 2:1 (128x64) para alinhar os tiles 3D sem sobreposição
+  const tileH = Math.max(16, tileW * 0.50);
   const wallH = Math.max(12, tileH * 1.05);
 
   const boardPixelH = span * tileH * 0.5;
