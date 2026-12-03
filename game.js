@@ -1533,9 +1533,7 @@ function renderCampaignMissions() {
 
 const GRID_W = 40;
 const GRID_H = 30;
-// Janela visível mantém o enquadramento tático atual; a câmara percorre o mapa completo.
-const ISO_VIEW_W = 14;
-const ISO_VIEW_H = 12;
+// O mapa inteiro é a unidade de enquadramento; o zoom define apenas o detalhe visível.
 
 function createMissionMap(missionIndex) {
   const grid = Array.from({ length: GRID_H }, () => Array(GRID_W).fill(0));
@@ -1805,13 +1803,13 @@ function startMission(mission, missionIndex = 0) {
     turn: 1,
     phase: "player",
     mode: "normal",
-    camera: missionIndex === 0 ? { x: 0, y: 18 } : { x: 0, y: 0 },
-    zoom: 1.72,
-    targetZoom: 1.72,
-    panX: missionIndex === 0 ? 0 : 155,
-    panY: missionIndex === 0 ? 0 : -44,
-    targetPanX: missionIndex === 0 ? 0 : 155,
-    targetPanY: missionIndex === 0 ? 0 : -44,
+    camera: { x: 0, y: 0 },
+    zoom: 1.0,
+    targetZoom: 1.0,
+    panX: 0,
+    panY: 0,
+    targetPanX: 0,
+    targetPanY: 0,
     hoveredEnemyId: null,
     grid: createMissionMap(missionIndex),
     elevation: null,
@@ -1898,11 +1896,12 @@ function toggleMoveModeSelectedUnit() {
 function panCamera(dx, dy) {
   const b = state.battle;
   if (!b) return;
-  const maxCamX = Math.max(0, GRID_W - ISO_VIEW_W);
-  const maxCamY = Math.max(0, GRID_H - ISO_VIEW_H);
-  if (!b.camera) b.camera = { x: 2, y: 1 };
-  b.camera.x = Math.max(0, Math.min(maxCamX, b.camera.x + dx));
-  b.camera.y = Math.max(0, Math.min(maxCamY, b.camera.y + dy));
+  const canvas = document.getElementById("iso-battle-canvas");
+  const m = canvas ? getIsoMetrics(canvas, true) : null;
+  if (!m) return;
+  b.panX = (b.panX || 0) + dx * m.tileW * 0.5;
+  b.panY = (b.panY || 0) + dy * m.tileH * 0.5;
+  clampBattlePan(b, m);
   renderBattle();
 }
 
@@ -1917,14 +1916,8 @@ function centerCameraOnUnit(unit) {
   const isoY = (unit.x + unit.y) * (m.tileH * 0.5) - getTileElevation(b, unit.x, unit.y) * getElevationStepPx(m);
   const desiredOriginX = m.w * 0.52 - isoX;
   const desiredOriginY = m.h * 0.44 - isoY;
-  const camX = b.camera ? b.camera.x : 0;
-  const camY = b.camera ? b.camera.y : 0;
-  // Subtrair a projeção horizontal da origem da câmara mantém a janela visível.
-  // O sinal anterior empurrava o mapa para fora do canvas quando camera.y > camera.x.
-  const cameraOffsetX = -(camX - camY) * (m.tileW * 0.5);
-  const cameraOffsetY = -(camX + camY) * (m.tileH * 0.5);
-  b.targetPanX = desiredOriginX - m.baseOriginX - cameraOffsetX;
-  b.targetPanY = desiredOriginY - m.baseOriginY - cameraOffsetY;
+  b.targetPanX = desiredOriginX - m.baseOriginX;
+  b.targetPanY = desiredOriginY - m.baseOriginY;
   clampBattlePan(b, m);
   ensureSmoothCameraLoop();
 }
@@ -2030,40 +2023,21 @@ function addBattleLog(msg) {
 // --- GEOMETRIA ISOMÉTRICA XCOM (2:1) ---
 
 function getBattleZoom(battle) {
-  if (!battle || typeof battle.zoom !== "number" || Number.isNaN(battle.zoom)) return 1.72;
-  return Math.max(1.18, Math.min(3.2, battle.zoom));
+  if (!battle || typeof battle.zoom !== "number" || Number.isNaN(battle.zoom)) return 1.0;
+  return Math.max(0.45, Math.min(3.2, battle.zoom));
 }
 
 function clampBattlePan(battle, m) {
   if (!battle || !m) return;
-  const span = GRID_W + GRID_H;
-  const boardW = span * (m.tileW * 0.5);
-  const boardH = span * (m.tileH * 0.5);
+  const boardW = (GRID_W + GRID_H) * (m.tileW * 0.5);
+  const boardH = (GRID_W + GRID_H) * (m.tileH * 0.5);
+  const maxPanX = Math.max(0, (boardW - m.w) * 0.5 + m.tileW * 0.5);
+  const maxPanY = Math.max(0, (boardH - m.h) * 0.5 + m.tileH * 0.5);
 
-  // Mantém sempre uma boa parte do mapa visível dentro da área útil do ecrã
-  const padX = Math.min(m.w * 0.35, Math.max(70, boardW * 0.22));
-  const padTop = Math.min(m.h * 0.28, Math.max(60, boardH * 0.20));
-  const padBot = Math.min(m.h * 0.32, Math.max(70, boardH * 0.24));
-
-  const minOrigX = Math.min(m.w - padX - boardW * 0.5, m.w * 0.5 - boardW * 0.55);
-  const maxOrigX = Math.max(padX + boardW * 0.5, m.w * 0.5 + boardW * 0.55);
-  const minOrigY = Math.min(m.h - padBot - boardH, m.h * 0.5 - boardH * 0.65);
-  const maxOrigY = Math.max(padTop, m.h * 0.5 + boardH * 0.25);
-
-  const minPanX = minOrigX - m.baseOriginX;
-  const maxPanX = maxOrigX - m.baseOriginX;
-  const minPanY = minOrigY - m.baseOriginY;
-  const maxPanY = maxOrigY - m.baseOriginY;
-
-  if (typeof battle.panX !== "number" || Number.isNaN(battle.panX)) battle.panX = 155;
-  if (typeof battle.panY !== "number" || Number.isNaN(battle.panY)) battle.panY = -44;
-
-  if (minPanX <= maxPanX) {
-    battle.panX = Math.max(minPanX, Math.min(maxPanX, battle.panX));
-  }
-  if (minPanY <= maxPanY) {
-    battle.panY = Math.max(minPanY, Math.min(maxPanY, battle.panY));
-  }
+  if (typeof battle.panX !== "number" || Number.isNaN(battle.panX)) battle.panX = 0;
+  if (typeof battle.panY !== "number" || Number.isNaN(battle.panY)) battle.panY = 0;
+  battle.panX = Math.max(-maxPanX, Math.min(maxPanX, battle.panX));
+  battle.panY = Math.max(-maxPanY, Math.min(maxPanY, battle.panY));
 }
 
 function setBattleZoom(deltaOrFactor, anchorPx = null, anchorPy = null) {
@@ -2075,21 +2049,30 @@ function setBattleZoom(deltaOrFactor, anchorPx = null, anchorPy = null) {
   let nextZoom = typeof deltaOrFactor === "number" && deltaOrFactor < 0.25 && deltaOrFactor > -0.25
     ? oldZoom + deltaOrFactor
     : deltaOrFactor;
-  nextZoom = Math.max(0.85, Math.min(2.8, Number(nextZoom.toFixed(2))));
+  nextZoom = Math.max(0.45, Math.min(3.2, Number(nextZoom.toFixed(2))));
   if (nextZoom === oldZoom) return;
 
   b.targetZoom = nextZoom;
   if (m) {
     const ax = typeof anchorPx === "number" ? anchorPx : m.w * 0.5;
-    const ay = typeof anchorPy === "number" ? anchorPy : m.h * 0.48;
-    const baseOrigX = m.baseOriginX + (b.panX || 0);
-    const baseOrigY = m.baseOriginY + (b.panY || 0);
+    const ay = typeof anchorPy === "number" ? anchorPy : m.h * 0.5;
     const ratio = nextZoom / oldZoom;
-    const targetOrigX = ax - (ax - baseOrigX) * ratio;
-    const targetOrigY = ay - (ay - baseOrigY) * ratio;
-    b.targetPanX = targetOrigX - m.baseOriginX;
-    b.targetPanY = targetOrigY - m.baseOriginY;
-    clampBattlePan(b, { ...m, zoom: nextZoom, panX: b.targetPanX, panY: b.targetPanY });
+    const currentOriginX = m.baseOriginX + (b.panX || 0);
+    const currentOriginY = m.baseOriginY + (b.panY || 0);
+    const targetOriginX = ax - (ax - currentOriginX) * ratio;
+    const targetOriginY = ay - (ay - currentOriginY) * ratio;
+    const nextTileW = m.tileW * ratio;
+    const nextTileH = m.tileH * ratio;
+    const nextBoardH = (GRID_W + GRID_H) * nextTileH * 0.5;
+    const nextBaseOriginX = m.w * 0.5 + (GRID_H - GRID_W) * (nextTileW * 0.25);
+    const nextBaseOriginY = (m.h - nextBoardH) * 0.5 + nextTileH * 0.5;
+    b.targetPanX = targetOriginX - nextBaseOriginX;
+    b.targetPanY = targetOriginY - nextBaseOriginY;
+    const nextBoardW = (GRID_W + GRID_H) * nextTileW * 0.5;
+    const nextMaxPanX = Math.max(0, (nextBoardW - m.w) * 0.5 + nextTileW * 0.5);
+    const nextMaxPanY = Math.max(0, (nextBoardH - m.h) * 0.5 + nextTileH * 0.5);
+    b.targetPanX = Math.max(-nextMaxPanX, Math.min(nextMaxPanX, b.targetPanX));
+    b.targetPanY = Math.max(-nextMaxPanY, Math.min(nextMaxPanY, b.targetPanY));
   }
   ensureSmoothCameraLoop();
 }
@@ -2097,17 +2080,11 @@ function setBattleZoom(deltaOrFactor, anchorPx = null, anchorPy = null) {
 function resetBattleView() {
   const b = state.battle;
   if (!b) return;
-  const sel = getSelectedUnit();
-  if (sel) {
-    b.targetZoom = 1.76;
-    centerCameraOnUnit(sel);
-    return;
-  }
-  b.targetZoom = 1.72;
-  // Na missão 01, a câmara já é posicionada pela grelha 40x30.
-  // Repor pan a zero mantém a zona de inserção dentro do ecrã.
-  b.targetPanX = b.missionIndex === 0 ? 0 : 155;
-  b.targetPanY = b.missionIndex === 0 ? 0 : -44;
+  // Vista geral: enquadra a grelha completa 40x30, sem selecionar um setor.
+  b.camera = { x: 0, y: 0 };
+  b.targetZoom = 1.0;
+  b.targetPanX = 0;
+  b.targetPanY = 0;
   ensureSmoothCameraLoop();
 }
 
@@ -2115,57 +2092,37 @@ function getIsoMetrics(canvas, ignoreBattlePan = false) {
   const rect = canvas.getBoundingClientRect();
   const w = Math.max(280, rect.width || canvas.parentElement?.clientWidth || window.innerWidth || 360);
   const h = Math.max(220, rect.height || canvas.parentElement?.clientHeight || window.innerHeight || 420);
-
   const b = state.battle;
   const zoom = getBattleZoom(b);
 
-  const span = ISO_VIEW_W + ISO_VIEW_H;
-  const viewSpan = span;
-  const isLandscape = w > h;
-  // A escala depende da janela visível (14x12), não das 1.200 casas do mapa total.
-  const portraitBoost = isLandscape ? 1.0 : 1.18;
-  const maxTileWByWidth = Math.floor((w * 2.95 * portraitBoost) / span);
-  const maxTileWByHeight = Math.floor((h * 5.65) / span);
-  const upperCap = isLandscape ? 156 : 136;
-  const baseTileW = Math.max(36, Math.min(upperCap, Math.min(maxTileWByWidth, maxTileWByHeight)));
-  const tileW = Math.max(32, baseTileW * zoom);
-  // Perspetiva isométrica 2.5D cinematográfica estilo XCOM 2
-  // Proporção isométrica exata 2:1 (128x64) para alinhar os tiles 3D sem sobreposição
-  const tileH = Math.max(16, tileW * 0.50);
-  const wallH = Math.max(12, tileH * 1.05);
+  // A escala base é calculada para a grelha COMPLETA 40x30 caber na vista geral.
+  // A projeção ocupa (40+30)/2 tiles em largura e (40+30)/4 tiles em altura.
+  const mapWidthInTiles = (GRID_W + GRID_H) * 0.5;
+  const mapHeightInTiles = (GRID_W + GRID_H) * 0.25;
+  const fitByWidth = (w - 24) / mapWidthInTiles;
+  const fitByHeight = (h - 72) / mapHeightInTiles;
+  const baseTileW = Math.max(5.5, Math.min(42, fitByWidth, fitByHeight));
+  const tileW = Math.max(5.5, baseTileW * zoom);
+  const tileH = tileW * 0.5;
+  const wallH = Math.max(3, tileH * 1.05);
+  const boardPixelH = (GRID_W + GRID_H) * tileH * 0.5;
 
-  const boardPixelH = span * tileH * 0.5;
-  const viewBoardH = viewSpan * tileH * 0.5;
-  const baseOriginX = w * 0.5 + (ISO_VIEW_H - ISO_VIEW_W) * (tileW * 0.25);
-  const topOffset = isLandscape ? 26 : 56;
-  const availH = Math.max(140, h - (isLandscape ? 110 : 195));
-  const baseOriginY = Math.max(topOffset, Math.round(topOffset + Math.max(0, (availH - viewBoardH) * 0.32)));
-
+  // Centra o losango total 40x30 no canvas, não uma janela parcial 14x12.
+  const baseOriginX = w * 0.5 + (GRID_H - GRID_W) * (tileW * 0.25);
+  const baseOriginY = (h - boardPixelH) * 0.5 + tileH * 0.5;
   const panX = (!ignoreBattlePan && b && typeof b.panX === "number") ? b.panX : 0;
   const panY = (!ignoreBattlePan && b && typeof b.panY === "number") ? b.panY : 0;
-  const camX = (!ignoreBattlePan && b && b.camera) ? b.camera.x : 0;
-  const camY = (!ignoreBattlePan && b && b.camera) ? b.camera.y : 0;
-  // Subtrair a projeção horizontal da origem da câmara mantém a janela visível.
-  // O sinal anterior empurrava o mapa para fora do canvas quando camera.y > camera.x.
-  const cameraOffsetX = -(camX - camY) * (tileW * 0.5);
-  const cameraOffsetY = -(camX + camY) * (tileH * 0.5);
 
   return {
-    w,
-    h,
-    zoom,
-    tileW,
-    tileH,
-    wallH,
-    baseOriginX,
-    baseOriginY,
-    originX: baseOriginX + panX + cameraOffsetX,
-    originY: baseOriginY + panY + cameraOffsetY
+    w, h, zoom, tileW, tileH, wallH,
+    baseOriginX, baseOriginY,
+    originX: baseOriginX + panX,
+    originY: baseOriginY + panY
   };
 }
 
 function getElevationStepPx(m) {
-  return Math.max(6, Math.round(m.tileH * 0.42));
+  return Math.max(2, Math.round(m.tileH * 0.42));
 }
 
 function worldToIso(gx, gy, battle, m, elevOverride = null) {
@@ -2537,9 +2494,7 @@ function tryLoadAssetWithFallbacks(primaryPath) {
       }
       return;
     }
-    const path = candidates[attempt++];
-    let url = path;
-    try { url = new URL(path, document.baseURI).href; } catch (_) {}
+    const url = candidates[attempt++];
     img.src = url;
   };
 
@@ -2722,8 +2677,10 @@ function drawClippedGroundTile(ctx, sx, sy, w, h, fallbackColor, tilePath, gx = 
     return false;
   }
 
-  // Os PNG 128x64 já estão desenhados na grelha isométrica.
-  // Não cortar os píxeis transparentes: isso altera a proporção e desloca os vértices.
+  // Os ficheiros da pasta 128x64 já são tiles isométricos completos.
+  // Não recortar as margens transparentes: isso altera a proporção e desalinha
+  // cada imagem. Desenha-se a imagem inteira, dentro de um losango ligeiramente
+  // expandido para eliminar pequenas juntas de sub-pixel.
   const drawW = w + 1.2;
   const drawH = h + 0.6;
   const isSymmetricTile =
@@ -2737,13 +2694,12 @@ function drawClippedGroundTile(ctx, sx, sy, w, h, fallbackColor, tilePath, gx = 
 
   ctx.save();
   ctx.beginPath();
-  ctx.moveTo(sx, sy - h * 0.5 - 0.35);
-  ctx.lineTo(sx + w * 0.5 + 0.6, sy);
-  ctx.lineTo(sx, sy + h * 0.5 + 0.35);
-  ctx.lineTo(sx - w * 0.5 - 0.6, sy);
+  ctx.moveTo(sx, sy - drawH * 0.5);
+  ctx.lineTo(sx + drawW * 0.5, sy);
+  ctx.lineTo(sx, sy + drawH * 0.5);
+  ctx.lineTo(sx - drawW * 0.5, sy);
   ctx.closePath();
   ctx.clip();
-
   if (mirrorX) {
     ctx.translate(sx, 0);
     ctx.scale(-1, 1);
@@ -2758,39 +2714,36 @@ function drawClippedGroundTile(ctx, sx, sy, w, h, fallbackColor, tilePath, gx = 
 function drawIsoTerrainColumn(ctx, sx, sy, w, h, elev, surfaceType, gx, gy, canMoveHere, isMoveMode, smokeHere, coverAtMoveTile) {
   const hw = w * 0.5;
   const hh = h * 0.5;
-  const stepPx = Math.max(7, Math.round(h * 0.48));
+  const stepPx = Math.max(2, Math.round(h * 0.48));
   const hash = ((gx * 73 + gy * 37 + (gx ^ gy) * 13) % 29);
 
-  // Desenhar paredes apenas na borda de um desnível.
-  // Casas vizinhas à mesma altura partilham a plataforma e não criam degraus internos.
+  // Mostrar apenas as faces expostas: tiles vizinhos à mesma altura
+  // partilham a plataforma e não devem criar uma parede em forma de escada.
   if (elev > 0) {
+    const depthPx = elev * stepPx;
     const battle = state.battle;
-    const lowerX = getTileElevation(battle, gx + 1, gy);
-    const lowerY = getTileElevation(battle, gx, gy + 1);
-    const depthX = Math.max(0, elev - lowerX) * stepPx;
-    const depthY = Math.max(0, elev - lowerY) * stepPx;
+    const leftNeighbor = gx > 0 ? getTileElevation(battle, gx - 1, gy) : 0;
+    const rightNeighbor = gy > 0 ? getTileElevation(battle, gx, gy - 1) : 0;
 
-    // Face direita: limite com a casa a leste (gx + 1).
-    if (depthX > 0) {
-      ctx.beginPath();
-      ctx.moveTo(sx + hw, sy);
-      ctx.lineTo(sx, sy + hh);
-      ctx.lineTo(sx, sy + hh + depthX);
-      ctx.lineTo(sx + hw, sy + depthX);
-      ctx.closePath();
-      ctx.fillStyle = surfaceType === "rock_ridge" ? "#24221f" : "#1d2327";
-      ctx.fill();
-    }
-
-    // Face esquerda: limite com a casa a sul (gy + 1).
-    if (depthY > 0) {
+    if (leftNeighbor < elev) {
       ctx.beginPath();
       ctx.moveTo(sx - hw, sy);
       ctx.lineTo(sx, sy + hh);
-      ctx.lineTo(sx, sy + hh + depthY);
-      ctx.lineTo(sx - hw, sy + depthY);
+      ctx.lineTo(sx, sy + hh + depthPx);
+      ctx.lineTo(sx - hw, sy + depthPx);
       ctx.closePath();
       ctx.fillStyle = surfaceType === "rock_ridge" ? "#3b3833" : "#2d353a";
+      ctx.fill();
+    }
+
+    if (rightNeighbor < elev) {
+      ctx.beginPath();
+      ctx.moveTo(sx + hw, sy);
+      ctx.lineTo(sx, sy + hh);
+      ctx.lineTo(sx, sy + hh + depthPx);
+      ctx.lineTo(sx + hw, sy + depthPx);
+      ctx.closePath();
+      ctx.fillStyle = surfaceType === "rock_ridge" ? "#24221f" : "#1d2327";
       ctx.fill();
     }
   }
@@ -4109,7 +4062,7 @@ function ensureIsoCanvasStage(gridEl) {
         const pInfo = getPinchInfo();
         if (pInfo && pinchStartDist > 4) {
           const factor = pInfo.dist / pinchStartDist;
-          const targetZoom = Math.max(0.85, Math.min(2.6, Number((pinchStartZoom * factor).toFixed(2))));
+          const targetZoom = Math.max(0.45, Math.min(3.2, Number((pinchStartZoom * factor).toFixed(2))));
           const panDeltaX = pInfo.midX - pinchLastMidX;
           const panDeltaY = pInfo.midY - pinchLastMidY;
           pinchLastMidX = pInfo.midX;
@@ -4348,16 +4301,12 @@ function _renderBattleInner(b) {
   const turnLabel = document.getElementById("turn-label");
   if (turnLabel) turnLabel.textContent = `TURNO ${b.turn} · ${b.phase === "player" ? "UNIDADE ZERO" : "ALIENÍGENAS"}`;
 
-  if (!b.camera) b.camera = { x: 2, y: 1 };
-  const maxCamX = Math.max(0, GRID_W - ISO_VIEW_W);
-  const maxCamY = Math.max(0, GRID_H - ISO_VIEW_H);
-  b.camera.x = Math.max(0, Math.min(maxCamX, b.camera.x));
-  b.camera.y = Math.max(0, Math.min(maxCamY, b.camera.y));
+  if (!b.camera) b.camera = { x: 0, y: 0 };
+  b.camera.x = 0;
+  b.camera.y = 0;
 
   const camCoords = document.getElementById("camera-coords");
-  if (camCoords) {
-    camCoords.textContent = `ZONA ISO [${b.camera.x + 1}..${b.camera.x + ISO_VIEW_W}, ${b.camera.y + 1}..${b.camera.y + ISO_VIEW_H}] / ${GRID_W}x${GRID_H}`;
-  }
+  if (camCoords) camCoords.textContent = `MAPA COMPLETO · ${GRID_W}x${GRID_H}`;
 
   const gridEl = document.getElementById("battle-grid");
   const canvas = ensureIsoCanvasStage(gridEl);
@@ -4386,7 +4335,7 @@ function _renderBattleInner(b) {
             <div id="iso-hud-sub" class="oz-xcom-mission-obj"></div>
             <div id="oz-xcom-cam-controls" style="display:flex;align-items:center;gap:3px;margin-top:4px;flex-wrap:wrap;">
               <button type="button" id="iso-zoom-out" style="background:rgba(15,23,42,0.92);color:#e2e8f0;border:1px solid rgba(148,163,184,0.36);border-radius:4px;padding:2px 6px;font-size:0.64rem;font-weight:700;cursor:pointer;">−</button>
-              <button type="button" id="iso-zoom-reset" style="background:rgba(15,23,42,0.92);color:#4ef2a1;border:1px solid rgba(78,242,161,0.38);border-radius:4px;padding:2px 5px;font-size:0.6rem;font-weight:700;cursor:pointer;">100%</button>
+              <button type="button" id="iso-zoom-reset" title="Mostrar mapa completo 40x30" style="background:rgba(15,23,42,0.92);color:#4ef2a1;border:1px solid rgba(78,242,161,0.38);border-radius:4px;padding:2px 5px;font-size:0.6rem;font-weight:700;cursor:pointer;">MAPA</button>
               <button type="button" id="iso-zoom-in" style="background:rgba(15,23,42,0.92);color:#e2e8f0;border:1px solid rgba(148,163,184,0.36);border-radius:4px;padding:2px 6px;font-size:0.64rem;font-weight:700;cursor:pointer;">+</button>
               <button type="button" id="iso-pan-left" style="background:rgba(15,23,42,0.92);color:#cbd5e1;border:1px solid rgba(148,163,184,0.28);border-radius:4px;padding:2px 5px;font-size:0.6rem;cursor:pointer;">◀</button>
               <button type="button" id="iso-pan-up" style="background:rgba(15,23,42,0.92);color:#cbd5e1;border:1px solid rgba(148,163,184,0.28);border-radius:4px;padding:2px 5px;font-size:0.6rem;cursor:pointer;">▲</button>
@@ -4451,7 +4400,7 @@ function _renderBattleInner(b) {
       : (totalHdAssets > 0 ? ` · HD ${loadedHdAssets}/${totalHdAssets}` : "");
     if (hudTitleEl) hudTitleEl.textContent = `${formatMissionNumber(b.mission.number)}. ${b.mission.title.toUpperCase()}`;
     if (hudSubEl) hudSubEl.textContent = (isCollapsed ? `OBJ: ${b.mission.objective}` : `OBJETIVO: ${b.mission.objective}`) + hdStatusTag;
-    if (hudZoomEl) hudZoomEl.textContent = `${curZoomPct}%`;
+    if (hudZoomEl) hudZoomEl.textContent = "MAPA";
     if (turnPillEl) {
       turnPillEl.textContent = opStatus;
       turnPillEl.classList.toggle("enemy-phase", b.phase !== "player");
@@ -6069,16 +6018,22 @@ if (__ozOrigRenderBattleInner) {
 
     drawIsoBoardSkirt(ctx, b, shakenM);
 
+    // Renderizar a grelha completa 40x30. A câmara e o zoom apenas alteram
+    // o enquadramento; nunca cortam setores nem reduzem a área jogável.
     const selUnit = getSelectedUnit();
     const selEnemy = getSelectedEnemy();
     const maxMoveRange = getUnitMoveRange(selUnit);
     const isForestMission = b.missionIndex === 0;
+    const cullX = shakenM.tileW * 3.2;
+    const cullY = Math.max(shakenM.tileW * 4.5, shakenM.wallH * 5);
 
     for (let sum = 0; sum <= GRID_W + GRID_H - 2; sum++) {
-      for (let gy = 0; gy < GRID_H; gy++) {
+      const minGy = Math.max(0, sum - (GRID_W - 1));
+      const maxGy = Math.min(GRID_H - 1, sum);
+      for (let gy = minGy; gy <= maxGy; gy++) {
         const gx = sum - gy;
-        if (gx < 0 || gx >= GRID_W) continue;
         const { sx, sy, elev } = worldToIso(gx, gy, b, shakenM);
+        if (sx < -cullX || sx > shakenM.w + cullX || sy < -cullY || sy > shakenM.h + cullY) continue;
 
         const tileType = b.grid[gy][gx];
         const unitHere = b.units.find((u) => u.x === gx && u.y === gy && u.hp > 0);
@@ -6156,11 +6111,15 @@ if (__ozOrigRenderBattleInner) {
       ctx.restore();
     }
 
+    // Segunda passagem em ordem isométrica: unidades, reféns e obstáculos
+    // também percorrem os 40x30 tiles para não desaparecerem fora da antiga janela.
     for (let sum = 0; sum <= GRID_W + GRID_H - 2; sum++) {
-      for (let gy = 0; gy < GRID_H; gy++) {
+      const minGy = Math.max(0, sum - (GRID_W - 1));
+      const maxGy = Math.min(GRID_H - 1, sum);
+      for (let gy = minGy; gy <= maxGy; gy++) {
         const gx = sum - gy;
-        if (gx < 0 || gx >= GRID_W) continue;
         const { sx, sy } = worldToIso(gx, gy, b, shakenM);
+        if (sx < -cullX || sx > shakenM.w + cullX || sy < -cullY || sy > shakenM.h + cullY) continue;
 
         const tileType = b.grid[gy][gx];
         const unitHere = b.units.find((u) => u.x === gx && u.y === gy && u.hp > 0);
