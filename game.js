@@ -1804,8 +1804,8 @@ function startMission(mission, missionIndex = 0) {
     phase: "player",
     mode: "normal",
     camera: { x: 0, y: 0 },
-    zoom: 1.0,
-    targetZoom: 1.0,
+    zoom: 0.88,
+    targetZoom: 0.88,
     panX: 0,
     panY: 0,
     targetPanX: 0,
@@ -2024,20 +2024,33 @@ function addBattleLog(msg) {
 
 function getBattleZoom(battle) {
   if (!battle || typeof battle.zoom !== "number" || Number.isNaN(battle.zoom)) return 1.0;
-  return Math.max(0.45, Math.min(3.2, battle.zoom));
+  return Math.max(0.38, Math.min(2.2, battle.zoom));
 }
 
 function clampBattlePan(battle, m) {
   if (!battle || !m) return;
+
+  // Extensão projetada da grelha isométrica 40x30.
   const boardW = (GRID_W + GRID_H) * (m.tileW * 0.5);
   const boardH = (GRID_W + GRID_H) * (m.tileH * 0.5);
-  const maxPanX = Math.max(0, (boardW - m.w) * 0.5 + m.tileW * 0.5);
-  const maxPanY = Math.max(0, (boardH - m.h) * 0.5 + m.tileH * 0.5);
+
+  // Mesmo na vista geral, permitir deslocação vertical e horizontal limitada.
+  // Quando há zoom, os limites acompanham a área real do mapa para permitir
+  // explorar os quatro extremos sem perder completamente o tabuleiro.
+  const maxPanX = Math.max(m.w * 0.20, (boardW - m.w) * 0.5 + m.tileW);
+  const maxPanY = Math.max(m.h * 0.20, (boardH - m.h) * 0.5 + m.tileH);
 
   if (typeof battle.panX !== "number" || Number.isNaN(battle.panX)) battle.panX = 0;
   if (typeof battle.panY !== "number" || Number.isNaN(battle.panY)) battle.panY = 0;
-  battle.panX = Math.max(-maxPanX, Math.min(maxPanX, battle.panX));
-  battle.panY = Math.max(-maxPanY, Math.min(maxPanY, battle.panY));
+
+  const clampX = (v) => Math.max(-maxPanX, Math.min(maxPanX, v));
+  const clampY = (v) => Math.max(-maxPanY, Math.min(maxPanY, v));
+
+  battle.panX = clampX(battle.panX);
+  battle.panY = clampY(battle.panY);
+
+  if (typeof battle.targetPanX === "number") battle.targetPanX = clampX(battle.targetPanX);
+  if (typeof battle.targetPanY === "number") battle.targetPanY = clampY(battle.targetPanY);
 }
 
 function setBattleZoom(deltaOrFactor, anchorPx = null, anchorPy = null) {
@@ -2049,7 +2062,7 @@ function setBattleZoom(deltaOrFactor, anchorPx = null, anchorPy = null) {
   let nextZoom = typeof deltaOrFactor === "number" && deltaOrFactor < 0.25 && deltaOrFactor > -0.25
     ? oldZoom + deltaOrFactor
     : deltaOrFactor;
-  nextZoom = Math.max(0.45, Math.min(3.2, Number(nextZoom.toFixed(2))));
+  nextZoom = Math.max(0.38, Math.min(2.2, Number(nextZoom.toFixed(2))));
   if (nextZoom === oldZoom) return;
 
   b.targetZoom = nextZoom;
@@ -2069,8 +2082,8 @@ function setBattleZoom(deltaOrFactor, anchorPx = null, anchorPy = null) {
     b.targetPanX = targetOriginX - nextBaseOriginX;
     b.targetPanY = targetOriginY - nextBaseOriginY;
     const nextBoardW = (GRID_W + GRID_H) * nextTileW * 0.5;
-    const nextMaxPanX = Math.max(0, (nextBoardW - m.w) * 0.5 + nextTileW * 0.5);
-    const nextMaxPanY = Math.max(0, (nextBoardH - m.h) * 0.5 + nextTileH * 0.5);
+    const nextMaxPanX = Math.max(m.w * 0.20, (nextBoardW - m.w) * 0.5 + nextTileW);
+    const nextMaxPanY = Math.max(m.h * 0.20, (nextBoardH - m.h) * 0.5 + nextTileH);
     b.targetPanX = Math.max(-nextMaxPanX, Math.min(nextMaxPanX, b.targetPanX));
     b.targetPanY = Math.max(-nextMaxPanY, Math.min(nextMaxPanY, b.targetPanY));
   }
@@ -2082,7 +2095,7 @@ function resetBattleView() {
   if (!b) return;
   // Vista geral: enquadra a grelha completa 40x30, sem selecionar um setor.
   b.camera = { x: 0, y: 0 };
-  b.targetZoom = 1.0;
+  b.targetZoom = 0.88;
   b.targetPanX = 0;
   b.targetPanY = 0;
   ensureSmoothCameraLoop();
@@ -4062,7 +4075,7 @@ function ensureIsoCanvasStage(gridEl) {
         const pInfo = getPinchInfo();
         if (pInfo && pinchStartDist > 4) {
           const factor = pInfo.dist / pinchStartDist;
-          const targetZoom = Math.max(0.45, Math.min(3.2, Number((pinchStartZoom * factor).toFixed(2))));
+          const targetZoom = Math.max(0.38, Math.min(2.2, Number((pinchStartZoom * factor).toFixed(2))));
           const panDeltaX = pInfo.midX - pinchLastMidX;
           const panDeltaY = pInfo.midY - pinchLastMidY;
           pinchLastMidX = pInfo.midX;
