@@ -1,5 +1,5 @@
 // ============================================================================
-// OPERATION ZERO — TACTICAL COMMAND SYSTEM (game_5-v2.js)
+// OPERATION ZERO — TACTICAL COMMAND SYSTEM (game_7-v2.js)
 // Compatível com index.html, 12 Operacionais, Base ZERO, Combate 40x30 (janela 14x12),
 // Campanha de 12 Missões (4 Capítulos), Inimigos Xeno, Granadas e 4 Finais.
 // ============================================================================
@@ -2379,59 +2379,112 @@ function drawContinuousTerrainBackdrop(ctx, battle, m) {
 // ===========================================================================
 // MÓDULO DE TILES 3D (PONTO 1) & PROPS MILITARES HD (PONTO 2)
 // ===========================================================================
+// Todos os 30 tiles HD do pacote OPERATION_ZERO_TILES_RECORTADOS_HD
+// Base principal em assets/tiles/HD/GAME_256x128/ (com fallback automático para
+// HD_512x256/, assets/tiles/GAME_256x128/ e assets/tiles/HD_512x256/).
+const TILE_BASE_DIR = "assets/tiles/HD/GAME_256x128/";
+
 const TILE_ASSETS = {
   grass: [
-    "assets/tiles/HD/128x64/grass_1.png",
-    "assets/tiles/HD/128x64/grass_2.png",
-    "assets/tiles/HD/128x64/grass_3.png"
+    `${TILE_BASE_DIR}grass_tufts_01.png`,
+    `${TILE_BASE_DIR}dry_grass_01.png`,
+    `${TILE_BASE_DIR}dry_grass_02.png`
+  ],
+  forestFloor: [
+    `${TILE_BASE_DIR}forest_leaves_01.png`,
+    `${TILE_BASE_DIR}forest_floor_02.png`,
+    `${TILE_BASE_DIR}forest_soil_01.png`,
+    `${TILE_BASE_DIR}forest_roots_01.png`,
+    `${TILE_BASE_DIR}sparse_roots_01.png`,
+    `${TILE_BASE_DIR}moss_floor_01.png`,
+    `${TILE_BASE_DIR}moss_roots_01.png`
   ],
   stone: [
-    "assets/tiles/HD/128x64/stone_1.png",
-    "assets/tiles/HD/128x64/stone_2.png",
-    "assets/tiles/HD/128x64/stone_3.png"
+    `${TILE_BASE_DIR}rock_slab_01.png`,
+    `${TILE_BASE_DIR}rock_gravel_01.png`,
+    `${TILE_BASE_DIR}loose_gravel_01.png`
   ],
   trans: [
-    "assets/tiles/HD/128x64/trans_1.png",
-    "assets/tiles/HD/128x64/trans_2.png",
-    "assets/tiles/HD/128x64/trans_3.png"
+    `${TILE_BASE_DIR}sparse_roots_01.png`,
+    `${TILE_BASE_DIR}dry_grass_02.png`,
+    `${TILE_BASE_DIR}loose_gravel_01.png`,
+    `${TILE_BASE_DIR}moss_floor_01.png`,
+    `${TILE_BASE_DIR}concrete_dirt_01.png`
   ],
   asphalt: [
-    "assets/tiles/HD/128x64/tile_asphalt_01.png",
-    "assets/tiles/HD/128x64/tile_asphalt_02.png"
+    `${TILE_BASE_DIR}asphalt_road_01.png`
   ],
   concrete: [
-    "assets/tiles/HD/128x64/tile_concrete_lines_01.png",
-    "assets/tiles/HD/128x64/tile_concrete_tracks_01.png"
+    `${TILE_BASE_DIR}cracked_concrete_01.png`,
+    `${TILE_BASE_DIR}concrete_dirt_01.png`
   ],
   helipad: [
-    "assets/tiles/HD/128x64/tile_helipad_01.png"
+    `${TILE_BASE_DIR}helipad_concrete_01.png`
   ],
   dirt: [
-    "assets/tiles/HD/128x64/tile_dirt_01.png",
-    "assets/tiles/HD/128x64/tile_dirt_02.png",
-    "assets/tiles/HD/128x64/tile_dirt_tracks_straight_01.png"
+    `${TILE_BASE_DIR}bare_dirt_01.png`,
+    `${TILE_BASE_DIR}cracked_earth_01.png`,
+    `${TILE_BASE_DIR}wet_mud_01.png`
+  ],
+  mudTracks: [
+    `${TILE_BASE_DIR}mud_tracks_01.png`,
+    `${TILE_BASE_DIR}mud_tracks_02.png`,
+    `${TILE_BASE_DIR}mud_tracks_03.png`
   ],
   grassTracks: [
-    "assets/tiles/HD/128x64/tile_grass_tracks_straight_01.png",
-    "assets/tiles/HD/128x64/tile_grass_tracks_curve_01.png",
-    "assets/tiles/HD/128x64/tile_grass_tracks_curve_02.png",
-    "assets/tiles/HD/128x64/tile_grass_tracks_curve_03.png",
-    "assets/tiles/HD/128x64/tile_grass_tracks_curve_04.png",
-    "assets/tiles/HD/128x64/tile_grass_concrete_tracks_01.png"
+    `${TILE_BASE_DIR}grass_path_01.png`,
+    `${TILE_BASE_DIR}grass_path_02.png`,
+    `${TILE_BASE_DIR}grass_path_03.png`,
+    `${TILE_BASE_DIR}grass_path_04.png`,
+    `${TILE_BASE_DIR}grass_path_05.png`
   ],
   ravine: [
-    "assets/tiles/HD/128x64/tile_ravine_cliff_01.png",
-    "assets/tiles/HD/128x64/tile_ravine_cliff_02.png"
+    `${TILE_BASE_DIR}rock_slab_01.png`,
+    `${TILE_BASE_DIR}rock_gravel_01.png`,
+    `${TILE_BASE_DIR}loose_gravel_01.png`
   ],
   crater: [
-    "assets/tiles/HD/128x64/tile_crater_large_01.png",
-    "assets/tiles/HD/128x64/tile_craters_double_01.png"
+    `${TILE_BASE_DIR}burnt_alien_soil_01.png`,
+    `${TILE_BASE_DIR}cracked_earth_01.png`
   ],
   alienSoil: [
-    "assets/tiles/HD/128x64/tile_alien_soil_blue_01.png",
-    "assets/tiles/HD/128x64/tile_alien_soil_orange_01.png"
+    `${TILE_BASE_DIR}alien_corruption_01.png`,
+    `${TILE_BASE_DIR}burnt_alien_soil_01.png`
   ]
 };
+
+const ALL_30_HD_TILES = [
+  "grass_path_01.png",
+  "grass_path_02.png",
+  "grass_path_03.png",
+  "grass_path_04.png",
+  "grass_path_05.png",
+  "grass_tufts_01.png",
+  "dry_grass_01.png",
+  "dry_grass_02.png",
+  "forest_leaves_01.png",
+  "forest_floor_02.png",
+  "forest_soil_01.png",
+  "forest_roots_01.png",
+  "sparse_roots_01.png",
+  "moss_floor_01.png",
+  "moss_roots_01.png",
+  "bare_dirt_01.png",
+  "cracked_earth_01.png",
+  "wet_mud_01.png",
+  "mud_tracks_01.png",
+  "mud_tracks_02.png",
+  "mud_tracks_03.png",
+  "rock_slab_01.png",
+  "rock_gravel_01.png",
+  "loose_gravel_01.png",
+  "asphalt_road_01.png",
+  "cracked_concrete_01.png",
+  "concrete_dirt_01.png",
+  "helipad_concrete_01.png",
+  "burnt_alien_soil_01.png",
+  "alien_corruption_01.png"
+];
 
 const PROP_ASSETS = {
   sandbags_straight: { src: "assets/props/HD/prop_sandbags_straight_01.png", scaleW: 1.38, anchorY: 0.72 },
@@ -2476,11 +2529,16 @@ function tryLoadAssetWithFallbacks(primaryPath) {
   if (groundTileAssets.images[primaryPath]) return;
   const candidates = [primaryPath];
 
-  // Fallback para maiúsculas/minúsculas em HD/hd, .PNG/.png ou pasta duplicada ao extrair ZIP
-  if (primaryPath.includes("/HD/128x64/")) {
-    candidates.push(primaryPath.replace("/HD/128x64/", "/HD/128x64/128x64/"));
-    candidates.push(primaryPath.replace("/HD/128x64/", "/hd/128x64/"));
-    candidates.push(primaryPath.replace("/HD/128x64/", "/128x64/"));
+  // Fallbacks flexíveis para onde extraíres o ZIP (GAME_256x128, HD_512x256, pasta raiz, etc.)
+  if (primaryPath.includes("/HD/GAME_256x128/")) {
+    const fileName = primaryPath.split("/").pop();
+    candidates.push(`assets/tiles/GAME_256x128/${fileName}`);
+    candidates.push(`assets/tiles/HD/HD_512x256/${fileName}`);
+    candidates.push(`assets/tiles/HD_512x256/${fileName}`);
+    candidates.push(`assets/tiles/OPERATION_ZERO_TILES_RECORTADOS_HD/GAME_256x128/${fileName}`);
+    candidates.push(`assets/tiles/OPERATION_ZERO_TILES_RECORTADOS_HD/HD_512x256/${fileName}`);
+    candidates.push(`assets/tiles/HD/${fileName}`);
+    candidates.push(`assets/tiles/${fileName}`);
   } else if (primaryPath.includes("/props/HD/")) {
     candidates.push(primaryPath.replace("/props/HD/", "/props/HD/HD/"));
     candidates.push(primaryPath.replace("/props/HD/", "/props/hd/"));
@@ -2520,7 +2578,10 @@ function tryLoadAssetWithFallbacks(primaryPath) {
 }
 
 function initGroundTileAssets() {
-  const allTilePaths = Object.values(TILE_ASSETS).flat();
+  const allTilePaths = Array.from(new Set([
+    ...Object.values(TILE_ASSETS).flat(),
+    ...ALL_30_HD_TILES.map((fn) => `${TILE_BASE_DIR}${fn}`)
+  ]));
   const allPropPaths = Object.values(PROP_ASSETS).map((p) => p.src);
   [...allTilePaths, ...allPropPaths].forEach((srcPath) => {
     tryLoadAssetWithFallbacks(srcPath);
@@ -2568,6 +2629,11 @@ function resolveGroundTilePath(battle, gx, gy, surfaceType) {
   const h = cellHash(gx, gy, 31);
 
   if (mIdx === 0) {
+    // 0. Faixa de amostra HD no bordo norte (gy === 0, gx 0..29): garante que todos os 30 tiles ficam visíveis no mapa para inspeção
+    if (gy === 0 && gx >= 0 && gx < ALL_30_HD_TILES.length) {
+      return `${TILE_BASE_DIR}${ALL_30_HD_TILES[gx]}`;
+    }
+
     // 1. Heliporto militar no setor sudoeste (inserção)
     if (gx >= 3 && gx <= 8 && gy >= 25 && gy <= 27) {
       if ((gx === 5 && gy === 26) || (gx === 6 && gy === 26)) {
@@ -2576,20 +2642,22 @@ function resolveGroundTilePath(battle, gx, gy, surfaceType) {
       return TILE_ASSETS.concrete[h % TILE_ASSETS.concrete.length];
     }
 
-    // 2. Acampamento militar abandonado (nordeste): asfalto e betão
+    // 2. Acampamento militar abandonado (nordeste): asfalto, betão rachado e betão com terra
     if (gx >= 25 && gy <= 11) {
       if (gy === 3 || gy === 4 || gx === 30) {
-        return TILE_ASSETS.asphalt[h % TILE_ASSETS.asphalt.length];
+        return TILE_ASSETS.asphalt[0];
       }
       return TILE_ASSETS.concrete[h % TILE_ASSETS.concrete.length];
     }
 
-    // 3. Ravina ocidental (escarpas rochosas)
-    if (gx <= 9 && gy >= 12 && gy <= 21 && surfaceType === "rock_ridge") {
-      return TILE_ASSETS.ravine[h % TILE_ASSETS.ravine.length];
+    // 3. Ravina ocidental (escarpas rochosas, lajes e gravilha)
+    if (gx <= 10 && gy >= 12 && gy <= 21) {
+      if (surfaceType === "rock_ridge" || (h % 3 !== 0)) {
+        return TILE_ASSETS.ravine[h % TILE_ASSETS.ravine.length];
+      }
     }
 
-    // 4. Zona de impacto alienígena (sudeste): solo azul/laranja + crateras
+    // 4. Zona de impacto alienígena (sudeste): corrupção alienígena e solo queimado
     if (gx >= 30 && gy >= 20) {
       if ((gx === 34 && gy === 23) || (gx === 36 && gy === 25) || (gx === 32 && gy === 22)) {
         return TILE_ASSETS.crater[h % TILE_ASSETS.crater.length];
@@ -2597,18 +2665,24 @@ function resolveGroundTilePath(battle, gx, gy, surfaceType) {
       return TILE_ASSETS.alienSoil[(gx + gy) % TILE_ASSETS.alienSoil.length];
     }
 
-    // 5. Trilhos de viaturas na relva e terra batida
+    // 5. Trilhos de viaturas na lama (mud_tracks_01..03) e trilhos na relva (grass_path_01..05)
     if (surfaceType === "dirt_path") {
+      if (gx >= 14 && gx <= 26 && gy >= 14 && gy <= 23) {
+        return TILE_ASSETS.mudTracks[h % TILE_ASSETS.mudTracks.length];
+      }
       return TILE_ASSETS.grassTracks[h % TILE_ASSETS.grassTracks.length];
     }
     if (surfaceType === "dirt_road") {
-      return (h % 5 === 0)
-        ? TILE_ASSETS.dirt[2]
-        : TILE_ASSETS.dirt[h % 2];
+      return TILE_ASSETS.dirt[h % TILE_ASSETS.dirt.length];
+    }
+
+    // 6. Floresta Norte (noroeste) e Floresta Sul (centro-sul): folhas, musgo, raízes e solo florestal
+    if ((gx <= 17 && gy <= 11) || (gx >= 9 && gx <= 29 && gy >= 21)) {
+      return TILE_ASSETS.forestFloor[h % TILE_ASSETS.forestFloor.length];
     }
   } else {
     if (surfaceType === "asphalt_road") {
-      return TILE_ASSETS.asphalt[h % TILE_ASSETS.asphalt.length];
+      return TILE_ASSETS.asphalt[0];
     }
     if (surfaceType === "concrete_sidewalk" || surfaceType === "industrial_yard") {
       return TILE_ASSETS.concrete[h % TILE_ASSETS.concrete.length];
@@ -2643,8 +2717,8 @@ const tileTrimBoundsCache = {};
 
 function getTileTrimBounds(tilePath, img) {
   if (tileTrimBoundsCache[tilePath]) return tileTrimBoundsCache[tilePath];
-  const natW = img.naturalWidth || 128;
-  const natH = img.naturalHeight || 64;
+  const natW = img.naturalWidth || 256;
+  const natH = img.naturalHeight || 128;
   const fallback = { sx: 0, sy: 0, sw: natW, sh: natH };
   try {
     const off = document.createElement("canvas");
@@ -2689,19 +2763,26 @@ function drawClippedGroundTile(ctx, sx, sy, w, h, fallbackColor, tilePath, gx = 
     return false;
   }
 
-  // Os ficheiros da pasta 128x64 já são tiles isométricos completos.
-  // Não recortar as margens transparentes: isso altera a proporção e desalinha
-  // cada imagem. Desenha-se a imagem inteira, dentro de um losango ligeiramente
-  // expandido para eliminar pequenas juntas de sub-pixel.
+  // Os ficheiros GAME_256x128 / HD_512x256 já estão normalizados na proporção isométrica 2:1
+  // com máscara em losango. Desenham-se inteiros dentro de um losango ligeiramente expandido
+  // para evitar juntas de sub-píxel entre tiles adjacentes.
   const drawW = w + 1.2;
   const drawH = h + 0.6;
   const isSymmetricTile =
-    tilePath.includes("grass_") ||
-    tilePath.includes("stone_") ||
-    tilePath.includes("trans_") ||
-    tilePath.includes("tile_dirt_0") ||
-    tilePath.includes("tile_asphalt_0") ||
-    tilePath.includes("tile_alien_soil");
+    tilePath.includes("grass_tufts") ||
+    tilePath.includes("dry_grass") ||
+    tilePath.includes("forest_") ||
+    tilePath.includes("moss_") ||
+    tilePath.includes("sparse_roots") ||
+    tilePath.includes("rock_") ||
+    tilePath.includes("loose_gravel") ||
+    tilePath.includes("bare_dirt") ||
+    tilePath.includes("cracked_earth") ||
+    tilePath.includes("wet_mud") ||
+    tilePath.includes("cracked_concrete") ||
+    tilePath.includes("concrete_dirt") ||
+    tilePath.includes("alien_corruption") ||
+    tilePath.includes("burnt_alien_soil");
   const mirrorX = isSymmetricTile && ((cellHash(gx, gy, 79) & 1) === 1);
 
   ctx.save();
