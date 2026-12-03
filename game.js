@@ -2407,7 +2407,7 @@ function drawContinuousTerrainBackdrop(ctx, battle, m) {
 }
 
 // ===========================================================================
-// MÓDULO DE TILES 3D (9 VARIANTES: GRASS, STONE, TRANS + ESPESSURA 3D)
+// MÓDULO DE TILES 3D (PONTO 1) & PROPS MILITARES HD (PONTO 2)
 // ===========================================================================
 const TILE_ASSETS = {
   grass: [
@@ -2424,7 +2424,64 @@ const TILE_ASSETS = {
     "assets/tiles/HD/128x64/trans_1.png",
     "assets/tiles/HD/128x64/trans_2.png",
     "assets/tiles/HD/128x64/trans_3.png"
+  ],
+  asphalt: [
+    "assets/tiles/HD/128x64/tile_asphalt_01.png",
+    "assets/tiles/HD/128x64/tile_asphalt_02.png"
+  ],
+  concrete: [
+    "assets/tiles/HD/128x64/tile_concrete_lines_01.png",
+    "assets/tiles/HD/128x64/tile_concrete_tracks_01.png"
+  ],
+  helipad: [
+    "assets/tiles/HD/128x64/tile_helipad_01.png"
+  ],
+  dirt: [
+    "assets/tiles/HD/128x64/tile_dirt_01.png",
+    "assets/tiles/HD/128x64/tile_dirt_02.png",
+    "assets/tiles/HD/128x64/tile_dirt_tracks_straight_01.png"
+  ],
+  grassTracks: [
+    "assets/tiles/HD/128x64/tile_grass_tracks_straight_01.png",
+    "assets/tiles/HD/128x64/tile_grass_tracks_curve_01.png",
+    "assets/tiles/HD/128x64/tile_grass_tracks_curve_02.png",
+    "assets/tiles/HD/128x64/tile_grass_tracks_curve_03.png",
+    "assets/tiles/HD/128x64/tile_grass_tracks_curve_04.png",
+    "assets/tiles/HD/128x64/tile_grass_concrete_tracks_01.png"
+  ],
+  ravine: [
+    "assets/tiles/HD/128x64/tile_ravine_cliff_01.png",
+    "assets/tiles/HD/128x64/tile_ravine_cliff_02.png"
+  ],
+  crater: [
+    "assets/tiles/HD/128x64/tile_crater_large_01.png",
+    "assets/tiles/HD/128x64/tile_craters_double_01.png"
+  ],
+  alienSoil: [
+    "assets/tiles/HD/128x64/tile_alien_soil_blue_01.png",
+    "assets/tiles/HD/128x64/tile_alien_soil_orange_01.png"
   ]
+};
+
+const PROP_ASSETS = {
+  sandbags_straight: { src: "assets/props/HD/prop_sandbags_straight_01.png", scaleW: 1.38, anchorY: 0.72 },
+  sandbags_curved:   { src: "assets/props/HD/prop_sandbags_curved_01.png",   scaleW: 1.65, anchorY: 0.74 },
+  barbed_wire:       { src: "assets/props/HD/prop_barbed_wire_01.png",       scaleW: 1.25, anchorY: 0.74 },
+  campfire:          { src: "assets/props/HD/prop_campfire_01.png",          scaleW: 1.05, anchorY: 0.75 },
+
+  crates_ammo:       { src: "assets/props/HD/prop_crates_ammo_01.png",       scaleW: 1.18, anchorY: 0.74 },
+  crates_net:        { src: "assets/props/HD/prop_crates_net_01.png",        scaleW: 1.24, anchorY: 0.75 },
+  pallets_barrels:   { src: "assets/props/HD/prop_pallets_barrels_01.png",   scaleW: 1.35, anchorY: 0.74 },
+  generator:         { src: "assets/props/HD/prop_generator_01.png",         scaleW: 1.22, anchorY: 0.74 },
+
+  humvee_closed:     { src: "assets/props/HD/prop_humvee_closed_01.png",     scaleW: 1.85, anchorY: 0.72 },
+  humvee_turret:     { src: "assets/props/HD/prop_humvee_turret_01.png",     scaleW: 1.85, anchorY: 0.72 },
+  truck_military:    { src: "assets/props/HD/prop_truck_military_01.png",    scaleW: 1.92, anchorY: 0.72 },
+
+  tent_camo:         { src: "assets/props/HD/prop_tent_camo_01.png",         scaleW: 1.95, anchorY: 0.74 },
+  tent_camo_net:     { src: "assets/props/HD/prop_tent_camo_net_01.png",     scaleW: 1.95, anchorY: 0.74 },
+  tent_olive:        { src: "assets/props/HD/prop_tent_olive_01.png",        scaleW: 1.88, anchorY: 0.74 },
+  comm_tower:        { src: "assets/props/HD/prop_comm_tower_01.png",        scaleW: 1.18, anchorY: 0.84 }
 };
 
 const groundTileAssets = {
@@ -2446,7 +2503,9 @@ function scheduleGroundTileRedraw() {
 }
 
 function initGroundTileAssets() {
-  Object.values(TILE_ASSETS).flat().forEach((srcPath) => {
+  const allTilePaths = Object.values(TILE_ASSETS).flat();
+  const allPropPaths = Object.values(PROP_ASSETS).map((p) => p.src);
+  [...allTilePaths, ...allPropPaths].forEach((srcPath) => {
     if (groundTileAssets.images[srcPath]) return;
     const img = new Image();
     groundTileAssets.loaded[srcPath] = false;
@@ -2457,9 +2516,6 @@ function initGroundTileAssets() {
     img.onerror = () => {
       groundTileAssets.loaded[srcPath] = false;
       groundTileAssets.failed.push(srcPath);
-      if (typeof addBattleLog === "function") {
-        addBattleLog(`Erro ao carregar tile: ${srcPath}`);
-      }
     };
     img.src = srcPath;
     groundTileAssets.images[srcPath] = img;
@@ -2503,6 +2559,57 @@ function getBaseZoneCategory(battle, gx, gy, surfaceType) {
 }
 
 function resolveGroundTilePath(battle, gx, gy, surfaceType) {
+  const mIdx = battle ? battle.missionIndex : 0;
+  const h = cellHash(gx, gy, 31);
+
+  if (mIdx === 0) {
+    // 1. Heliporto militar no setor sudoeste (inserção)
+    if (gx >= 3 && gx <= 8 && gy >= 25 && gy <= 27) {
+      if ((gx === 5 && gy === 26) || (gx === 6 && gy === 26)) {
+        return TILE_ASSETS.helipad[0];
+      }
+      return TILE_ASSETS.concrete[h % TILE_ASSETS.concrete.length];
+    }
+
+    // 2. Acampamento militar abandonado (nordeste): asfalto e betão
+    if (gx >= 25 && gy <= 11) {
+      if (gy === 3 || gy === 4 || gx === 30) {
+        return TILE_ASSETS.asphalt[h % TILE_ASSETS.asphalt.length];
+      }
+      return TILE_ASSETS.concrete[h % TILE_ASSETS.concrete.length];
+    }
+
+    // 3. Ravina ocidental (escarpas rochosas)
+    if (gx <= 9 && gy >= 12 && gy <= 21 && surfaceType === "rock_ridge") {
+      return TILE_ASSETS.ravine[h % TILE_ASSETS.ravine.length];
+    }
+
+    // 4. Zona de impacto alienígena (sudeste): solo azul/laranja + crateras
+    if (gx >= 30 && gy >= 20) {
+      if ((gx === 34 && gy === 23) || (gx === 36 && gy === 25) || (gx === 32 && gy === 22)) {
+        return TILE_ASSETS.crater[h % TILE_ASSETS.crater.length];
+      }
+      return TILE_ASSETS.alienSoil[(gx + gy) % TILE_ASSETS.alienSoil.length];
+    }
+
+    // 5. Trilhos de viaturas na relva e terra batida
+    if (surfaceType === "dirt_path") {
+      return TILE_ASSETS.grassTracks[h % TILE_ASSETS.grassTracks.length];
+    }
+    if (surfaceType === "dirt_road") {
+      return (h % 5 === 0)
+        ? TILE_ASSETS.dirt[2]
+        : TILE_ASSETS.dirt[h % 2];
+    }
+  } else {
+    if (surfaceType === "asphalt_road") {
+      return TILE_ASSETS.asphalt[h % TILE_ASSETS.asphalt.length];
+    }
+    if (surfaceType === "concrete_sidewalk" || surfaceType === "industrial_yard") {
+      return TILE_ASSETS.concrete[h % TILE_ASSETS.concrete.length];
+    }
+  }
+
   const ownZone = getBaseZoneCategory(battle, gx, gy, surfaceType);
   const dirs = [
     [1, 0], [-1, 0], [0, 1], [0, -1]
@@ -2521,11 +2628,7 @@ function resolveGroundTilePath(battle, gx, gy, surfaceType) {
     }
   }
 
-  // Trilhos de terra batida e bordas entre zonas usam os tiles de transição (trans_1..3)
-  const category = (surfaceType === "dirt_path" || surfaceType === "dirt_road" || touchesDifferentZone)
-    ? "trans"
-    : ownZone;
-
+  const category = touchesDifferentZone ? "trans" : ownZone;
   const list = TILE_ASSETS[category] || TILE_ASSETS.grass;
   const index = Math.abs(gx * 73 + gy * 37) % list.length;
   return list[index];
@@ -2682,10 +2785,72 @@ function drawIsoBoardSkirt(ctx, battle, m) {
   drawContinuousTerrainBackdrop(ctx, battle, m);
 }
 
+function drawMilitaryPropSprite(ctx, sx, sy, w, h, propKey) {
+  const spec = PROP_ASSETS[propKey];
+  if (!spec) return false;
+  const img = groundTileAssets.images[spec.src];
+  const isReady = Boolean(groundTileAssets.loaded[spec.src] && img && img.complete && img.naturalWidth > 0);
+  if (!isReady) return false;
+
+  const drawW = w * spec.scaleW;
+  const aspect = img.naturalHeight / Math.max(1, img.naturalWidth);
+  const drawH = drawW * aspect;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(sx, sy + h * 0.06, drawW * 0.34, h * 0.28, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(4, 8, 6, 0.52)";
+  ctx.fill();
+
+  ctx.drawImage(
+    img,
+    sx - drawW * 0.5,
+    sy - drawH * spec.anchorY,
+    drawW,
+    drawH
+  );
+  ctx.restore();
+  return true;
+}
+
+function resolveMilitaryPropKey(tileType, isForestMission, gx, gy) {
+  const hVal = cellHash(gx, gy, 19);
+  const isCampOrUrban = !isForestMission || (gx >= 24 && gy <= 12);
+  const isHelipadOrClearing = isForestMission && ((gx <= 11 && gy >= 22) || (gx >= 12 && gx <= 28 && gy >= 10 && gy <= 21));
+
+  if (tileType === 3 && isCampOrUrban) {
+    if (gx === 35 && gy === 3) return "comm_tower";
+    const tents = ["tent_camo", "tent_camo_net", "tent_olive"];
+    return tents[hVal % tents.length];
+  }
+
+  if (tileType === 2 && (isCampOrUrban || isHelipadOrClearing)) {
+    const vehicles = ["humvee_closed", "humvee_turret", "truck_military"];
+    return vehicles[hVal % vehicles.length];
+  }
+
+  if (tileType === 4) {
+    const supplies = ["crates_ammo", "crates_net", "pallets_barrels", "generator"];
+    return supplies[hVal % supplies.length];
+  }
+
+  if (tileType === 1) {
+    if (isCampOrUrban && hVal % 5 === 0) return "campfire";
+    if (hVal % 4 === 0) return "barbed_wire";
+    return (hVal % 2 === 0) ? "sandbags_straight" : "sandbags_curved";
+  }
+
+  return null;
+}
+
 function drawIsoCoverBlock(ctx, sx, sy, w, h, wallH, tileType, isForestMission = false, gx = 0, gy = 0) {
   const isBuilding = tileType === 3;
   const isContainerOrWall = tileType === 2;
   const isCrate = tileType === 4;
+  const propKey = resolveMilitaryPropKey(tileType, isForestMission, gx, gy);
+  if (propKey && drawMilitaryPropSprite(ctx, sx, sy, w, h, propKey)) {
+    return;
+  }
   const hVal = cellHash(gx, gy, 19);
   const variant = hVal % 4;
 
