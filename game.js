@@ -1,6 +1,6 @@
 // ============================================================================
-// OPERATION ZERO — TACTICAL COMMAND SYSTEM (game.js)
-// Compatível com index.html, 12 Operacionais, Base ZERO, Combate 14x12,
+// OPERATION ZERO — TACTICAL COMMAND SYSTEM (game_3.js)
+// Compatível com index.html, 12 Operacionais, Base ZERO, Combate 40x30 (janela 14x12),
 // Campanha de 12 Missões (4 Capítulos), Inimigos Xeno, Granadas e 4 Finais.
 // ============================================================================
 
@@ -4060,7 +4060,9 @@ function ensureIsoCanvasStage(gridEl) {
         const rect = canvas.getBoundingClientRect();
         const px = ev.clientX - rect.left;
         const py = ev.clientY - rect.top;
-        const m = getIsoMetrics(canvas);
+        const mBase = getIsoMetrics(canvas);
+        const shake = getCameraShakeOffset(state.battle);
+        const m = { ...mBase, originX: mBase.originX + shake.dx, originY: mBase.originY + shake.dy };
         const hit = isoToWorld(px, py, state.battle, m);
         const prev = state.battle.hoverTile;
         const same = (!prev && !hit) || (prev && hit && prev.x === hit.x && prev.y === hit.y);
@@ -4087,7 +4089,9 @@ function ensureIsoCanvasStage(gridEl) {
         const rect = canvas.getBoundingClientRect();
         const px = ev.clientX - rect.left;
         const py = ev.clientY - rect.top;
-        const m = getIsoMetrics(canvas);
+        const mBase = getIsoMetrics(canvas);
+        const shake = getCameraShakeOffset(state.battle);
+        const m = { ...mBase, originX: mBase.originX + shake.dx, originY: mBase.originY + shake.dy };
         const hit = isoToWorld(px, py, state.battle, m);
         if (hit) handleCellClick(hit.x, hit.y);
       }
@@ -4131,227 +4135,11 @@ function ensureTacticalExtras() {
   }
 }
 
-function renderFloatingUnitOrders(battle, selUnit, canvas, m) {
-  let pop = document.getElementById("floating-unit-orders");
-  if (!pop) {
-    pop = document.createElement("div");
-    pop.id = "floating-unit-orders";
-    pop.style.cssText = `
-      position:absolute;
-      z-index:25;
-      background:rgba(12,18,26,0.96);
-      border:1px solid #4ef2a1;
-      border-radius:8px;
-      padding:6px 8px;
-      box-shadow:0 8px 24px rgba(0,0,0,0.6);
-      display:none;
-      min-width:195px;
-      max-width:255px;
-    `;
-    const parent = canvas && canvas.parentElement ? canvas.parentElement : document.getElementById("tactical");
-    if (parent) {
-      if (getComputedStyle(parent).position === "static") {
-        parent.style.position = "relative";
-      }
-      parent.appendChild(pop);
-    }
-  }
-
+function renderFloatingUnitOrders() {
+  const pop = document.getElementById("floating-unit-orders");
   if (pop) {
     pop.style.setProperty("display", "none", "important");
   }
-  return;
-  const targetingModes = ["move", "fire", "frag", "smoke"];
-  if (!battle || battle.phase !== "player" || targetingModes.includes(battle.mode) || battle.ordersMinimized || !selUnit || !canvas || !m) {
-    pop.style.setProperty("display", "none", "important");
-    return;
-  }
-
-  const camX = battle.camera ? battle.camera.x : 0;
-  const camY = battle.camera ? battle.camera.y : 0;
-  const vx = selUnit.x - camX;
-  const vy = selUnit.y - camY;
-
-  if (vx < 0 || vx >= ISO_VIEW_W || vy < 0 || vy >= ISO_VIEW_H) {
-    pop.style.setProperty("display", "none", "important");
-    return;
-  }
-
-  const parent = pop.parentElement;
-  if (!parent) {
-    pop.style.setProperty("display", "none", "important");
-    return;
-  }
-
-  if (!battle.orderTab) battle.orderTab = "mov";
-  const tab = battle.orderTab;
-
-  const unitIso = worldToIso(selUnit.x, selUnit.y, battle, m);
-  const parentRect = parent.getBoundingClientRect();
-
-  const tabBtnStyle = (active) => `
-    flex:1;
-    font-size:0.66em;
-    padding:3px 4px;
-    border-radius:4px;
-    border:1px solid ${active ? "#4ef2a1" : "rgba(148,163,184,0.28)"};
-    background:${active ? "rgba(78,242,161,0.24)" : "rgba(15,23,42,0.85)"};
-    color:${active ? "#ecfdf5" : "#94a3b8"};
-    cursor:pointer;
-    font-weight:${active ? "bold" : "normal"};
-  `;
-
-  let bodyHtml = "";
-  if (tab === "mov") {
-    bodyHtml = `
-      <button type="button" data-float-act="move" class="primary" style="font-size:0.72em;padding:4px 8px;">MOVER (${getUnitMoveRange(selUnit)})</button>
-      <button type="button" data-float-act="crouch" class="${selUnit.crouched ? "primary" : "secondary"}" style="font-size:0.72em;padding:4px 8px;">${selUnit.crouched ? "LEVANTAR" : "AGACHAR"}</button>
-      <button type="button" data-float-act="hunker" class="secondary" style="font-size:0.72em;padding:4px 8px;">HUNKER</button>
-    `;
-  } else if (tab === "act") {
-    bodyHtml = `
-      <button type="button" data-float-act="fire" class="primary" style="font-size:0.72em;padding:4px 8px;">DISPARAR</button>
-      <button type="button" data-float-act="overwatch" class="secondary" style="font-size:0.72em;padding:4px 8px;">VIGILÂNCIA</button>
-      <button type="button" data-float-act="reload" class="secondary" style="font-size:0.72em;padding:4px 8px;">RECARREGAR (${selUnit.ammo}/${selUnit.maxAmmo})</button>
-    `;
-  } else {
-    bodyHtml = `
-      <button type="button" data-float-act="frag" class="secondary" style="font-size:0.72em;padding:4px 8px;">FRAG (${selUnit.frags})</button>
-      <button type="button" data-float-act="smoke" class="secondary" style="font-size:0.72em;padding:4px 8px;">FUMO (${selUnit.smokes})</button>
-      <button type="button" data-float-act="medkit" class="secondary" style="font-size:0.72em;padding:4px 8px;">CURAR (${selUnit.medkits})</button>
-    `;
-  }
-
-  pop.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;font-size:0.71em;color:#4ef2a1;">
-      <b>${selUnit.name.split(" ")[0]} · ${selUnit.ap} PA</b>
-      <button type="button" id="close-floating-orders" style="background:none;border:none;color:#fff;cursor:pointer;font-size:1em;padding:0 2px;">✕</button>
-    </div>
-    <div style="display:flex;gap:3px;margin-bottom:6px;">
-      <button type="button" data-order-tab="mov" style="${tabBtnStyle(tab === "mov")}">MOVIMENTOS</button>
-      <button type="button" data-order-tab="act" style="${tabBtnStyle(tab === "act")}">AÇÃO</button>
-      <button type="button" data-order-tab="eqp" style="${tabBtnStyle(tab === "eqp")}">EQUIPAMENTO</button>
-    </div>
-    <div style="display:flex;flex-wrap:wrap;gap:4px;">
-      ${bodyHtml}
-    </div>
-  `;
-
-  const popSig = `${selUnit.id}:${selUnit.ap}:${selUnit.crouched}:${selUnit.ammo}:${selUnit.frags}:${selUnit.smokes}:${selUnit.medkits}:${tab}`;
-  const contentChanged = pop.dataset.ozPopSig !== popSig;
-  if (contentChanged) {
-    pop.dataset.ozPopSig = popSig;
-  }
-
-  if (contentChanged || !pop.dataset.ozPopW) {
-    pop.style.setProperty("visibility", "hidden", "important");
-    pop.style.setProperty("display", "block", "important");
-    pop.style.bottom = "auto";
-    pop.style.right = "auto";
-    pop.style.maxWidth = "255px";
-    pop.style.left = "0px";
-    pop.style.top = "0px";
-    const r0 = pop.getBoundingClientRect();
-    pop.dataset.ozPopW = String(Math.round(r0.width || 210));
-    pop.dataset.ozPopH = String(Math.round(r0.height || 92));
-  }
-  const popW = Number(pop.dataset.ozPopW) || 210;
-  const popH = Number(pop.dataset.ozPopH) || 92;
-
-  let left = unitIso.sx - popW / 2;
-  left = Math.max(6, Math.min(parentRect.width - popW - 6, left));
-
-  let top = unitIso.sy - popH - 26;
-  if (top < 6) {
-    top = unitIso.sy + 18;
-  }
-  top = Math.max(6, Math.min(parentRect.height - popH - 6, top));
-
-  pop.style.bottom = "auto";
-  pop.style.right = "auto";
-  pop.style.maxWidth = "255px";
-  pop.style.left = "0px";
-  pop.style.top = "0px";
-  pop.style.transform = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`;
-  pop.style.setProperty("visibility", "visible", "important");
-  pop.style.setProperty("display", "block", "important");
-
-  const closeBtn = pop.querySelector("#close-floating-orders");
-  if (closeBtn) {
-    closeBtn.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      battle.selectedUnitId = null;
-      renderBattle();
-    });
-  }
-
-  pop.querySelectorAll("[data-order-tab]").forEach((tBtn) => {
-    tBtn.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      battle.orderTab = tBtn.getAttribute("data-order-tab");
-      renderBattle();
-    });
-  });
-
-  pop.querySelectorAll("[data-float-act]").forEach((btn) => {
-    btn.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      const act = btn.getAttribute("data-float-act");
-      if (act === "move") {
-        hideFloatingOrdersNow();
-        toggleMoveModeSelectedUnit();
-      } else if (act === "crouch") {
-        toggleCrouchSelectedUnit();
-      } else if (act === "fire") {
-        if (selUnit.ap < 1) {
-          addBattleLog(`${selUnit.name} não tem Pontos de Ação suficientes.`);
-          return;
-        }
-        if (selUnit.ammo <= 0) {
-          addBattleLog(`${selUnit.name} está sem munições! Usa RECARREGAR.`);
-          return;
-        }
-        battle.mode = "fire";
-        battle.ordersMinimized = true;
-        hideFloatingOrdersNow();
-        addBattleLog("Modo DISPARO: toca num inimigo no campo para confirmar o tiro.");
-        renderBattle();
-      } else if (act === "frag") {
-        if (selUnit.ap < 1 || selUnit.frags <= 0) {
-          addBattleLog("Sem PA ou sem granadas de fragmentação disponíveis.");
-          return;
-        }
-        battle.mode = "frag";
-        battle.ordersMinimized = true;
-        hideFloatingOrdersNow();
-        addBattleLog("Modo GRANADA FRAG: toca na área do campo onde queres lançar.");
-        renderBattle();
-      } else if (act === "smoke") {
-        if (selUnit.ap < 1 || selUnit.smokes <= 0) {
-          addBattleLog("Sem PA ou sem granadas de fumo disponíveis.");
-          return;
-        }
-        battle.mode = "smoke";
-        battle.ordersMinimized = true;
-        hideFloatingOrdersNow();
-        addBattleLog("Modo GRANADA FUMO: toca na área do campo onde queres lançar.");
-        renderBattle();
-      } else if (act === "overwatch") {
-        overwatchSelectedUnit();
-      } else if (act === "hunker") {
-        hunkerSelectedUnit();
-      } else if (act === "reload") {
-        reloadSelectedUnit();
-        battle.selectedUnitId = null;
-        battle.mode = "normal";
-        battle.ordersMinimized = false;
-        hideFloatingOrdersNow();
-        renderBattle();
-      } else if (act === "medkit") {
-        useMedkitSelectedUnit();
-      }
-    });
-  });
 }
 
 function ensureEndTurnVisible(battle) {
@@ -4695,182 +4483,7 @@ function _renderBattleInner(b) {
   const selUnit = getSelectedUnit();
   const selEnemy = getSelectedEnemy();
 
-  let isoMetrics = null;
-  if (canvas) {
-    const m = getIsoMetrics(canvas);
-    isoMetrics = m;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const rw = Math.round(m.w);
-    const rh = Math.round(m.h);
-    const targetW = Math.round(rw * dpr);
-    const targetH = Math.round(rh * dpr);
-    if (Math.abs(canvas.width - targetW) > 1 || Math.abs(canvas.height - targetH) > 1) {
-      canvas.width = targetW;
-      canvas.height = targetH;
-    }
-
-    const ctx = canvas.getContext("2d");
-    ctx.save();
-    ctx.scale(dpr, dpr);
-    ctx.fillStyle = "#081019";
-    ctx.fillRect(0, 0, rw, rh);
-
-    drawIsoBoardSkirt(ctx, b, m);
-
-    const maxMoveRange = getUnitMoveRange(selUnit);
-    const isForestMission = b.missionIndex === 0;
-
-    // 1. Terreno contínuo 2.5D sem linhas de grelha permanentes (Y-sorting)
-    for (let sum = 0; sum <= GRID_W + GRID_H - 2; sum++) {
-      for (let gy = 0; gy < GRID_H; gy++) {
-        const gx = sum - gy;
-        if (gx < 0 || gx >= GRID_W) continue;
-        const { sx, sy, elev } = worldToIso(gx, gy, b, m);
-
-        const tileType = b.grid[gy][gx];
-        const unitHere = b.units.find((u) => u.x === gx && u.y === gy && u.hp > 0);
-        const enemyHere = b.enemies.find((e) => e.x === gx && e.y === gy && e.hp > 0);
-        const hostageHere = (b.hostages || []).find((h) => !h.rescued && h.x === gx && h.y === gy);
-        const smokeHere = isInSmoke(b, gx, gy);
-
-        const distFromSel = selUnit ? Math.abs(selUnit.x - gx) + Math.abs(selUnit.y - gy) : 99;
-        const canMoveHere =
-          b.phase === "player" &&
-          b.mode === "move" &&
-          selUnit &&
-          selUnit.ap >= 1 &&
-          !unitHere &&
-          !enemyHere &&
-          !hostageHere &&
-          tileType !== 3 &&
-          distFromSel > 0 &&
-          distFromSel <= maxMoveRange;
-
-        const surfaceType = getCellTerrainSurface(b, gx, gy);
-        const coverAtMoveTile = canMoveHere ? getTileCoverAt(b, gx, gy) : 0;
-        drawIsoTerrainColumn(ctx, sx, sy, m.tileW, m.tileH, elev, surfaceType, gx, gy, canMoveHere, b.mode === "move", smokeHere, coverAtMoveTile);
-
-        if (b.hoverTile && (b.mode === "frag" || b.mode === "smoke")) {
-          const hx = b.hoverTile.x;
-          const hy = b.hoverTile.y;
-          if (b.mode === "frag") {
-            if (Math.abs(gx - hx) <= 1 && Math.abs(gy - hy) <= 1) {
-              const isCenter = gx === hx && gy === hy;
-              drawIsoDiamond(
-                ctx,
-                sx,
-                sy,
-                m.tileW,
-                m.tileH,
-                isCenter ? "rgba(239, 68, 68, 0.42)" : "rgba(251, 146, 60, 0.28)",
-                isCenter ? "#ff4d4d" : "#fb923c",
-                isCenter ? 1.8 : 1.3
-              );
-            }
-          } else if (b.mode === "smoke") {
-            if (gy === hy && Math.abs(gx - hx) <= 1) {
-              const isCenter = gx === hx;
-              drawIsoDiamond(
-                ctx,
-                sx,
-                sy,
-                m.tileW,
-                m.tileH,
-                isCenter ? "rgba(226, 232, 240, 0.44)" : "rgba(148, 163, 184, 0.28)",
-                "#f8fafc",
-                isCenter ? 1.8 : 1.3
-              );
-            }
-          }
-        }
-      }
-    }
-
-    // 2. Linha de visão apenas quando o jogador aponta para um inimigo (modo disparar ou alvo apontado)
-    const pointedEnemy = (b.mode === "fire" && selEnemy) ? selEnemy : null;
-    if (selUnit && pointedEnemy) {
-      const uPos = worldToIso(selUnit.x, selUnit.y, b, m);
-      const ePos = worldToIso(pointedEnemy.x, pointedEnemy.y, b, m);
-      ctx.save();
-      ctx.setLineDash([6, 4]);
-      ctx.strokeStyle = "rgba(250, 204, 21, 0.86)";
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.moveTo(uPos.sx, uPos.sy - 14);
-      ctx.lineTo(ePos.sx, ePos.sy - 14);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // 3. Y-Sorting de edifícios, obstáculos, caixas, soldados 2D e alienígenas 2D
-    for (let sum = 0; sum <= GRID_W + GRID_H - 2; sum++) {
-      for (let gy = 0; gy < GRID_H; gy++) {
-        const gx = sum - gy;
-        if (gx < 0 || gx >= GRID_W) continue;
-        const { sx, sy } = worldToIso(gx, gy, b, m);
-
-        const tileType = b.grid[gy][gx];
-        const unitHere = b.units.find((u) => u.x === gx && u.y === gy && u.hp > 0);
-        const enemyHere = b.enemies.find((e) => e.x === gx && e.y === gy && e.hp > 0);
-
-        if (tileType === 1 || tileType === 2 || tileType === 3 || tileType === 4) {
-          drawIsoCoverBlock(ctx, sx, sy, m.tileW, m.tileH, m.wallH, tileType, isForestMission, gx, gy);
-        }
-
-        const hostageSpriteHere = (b.hostages || []).find((h) => !h.rescued && h.x === gx && h.y === gy);
-        if (hostageSpriteHere) {
-          drawTacticalCornerBrackets(ctx, sx, sy, m.tileW * 0.9, m.tileH * 0.9, "#facc15", 1.8);
-          drawIsoSoldierSprite(ctx, sx, sy, m.tileW, m.tileH, { ...hostageSpriteHere, crouched: true }, false, 0);
-          ctx.fillStyle = "#fde047";
-          ctx.font = "bold 8px monospace";
-          ctx.textAlign = "center";
-          ctx.fillText("SOS", sx, sy - m.tileH * 0.95);
-        }
-
-        if (unitHere) {
-          const snap = getCoverSnapOffset(b, gx, gy, m.tileW, m.tileH);
-          const isUnitSel = Boolean(selUnit && selUnit.id === unitHere.id);
-          const activeMoveAnim = (b.vfxQueue || []).find((v) => v.type === "move_anim" && v.unitId === unitHere.id);
-          const activeFireAnim = (b.vfxQueue || []).find((v) => v.type === "shot" && v.shooterId === unitHere.id);
-          let drawSx = sx + snap.ox;
-          let drawSy = sy + snap.oy;
-          const animState = {
-            dirX: unitHere.facingX || 1,
-            stridePhase: 0,
-            isMoving: false,
-            isFiring: Boolean(activeFireAnim),
-            recoil: 0
-          };
-          if (activeMoveAnim) {
-            const p = Math.min(1, (performance.now() - activeMoveAnim.createdAt) / activeMoveAnim.duration);
-            const fromPt = worldToIso(activeMoveAnim.fromX, activeMoveAnim.fromY, b, m);
-            const toPt = worldToIso(gx, gy, b, m);
-            drawSx = fromPt.sx + (toPt.sx - fromPt.sx) * p;
-            drawSy = fromPt.sy + (toPt.sy - fromPt.sy) * p;
-            animState.isMoving = true;
-            animState.stridePhase = p * Math.PI * 5;
-            animState.dirX = (toPt.sx - fromPt.sx) >= 0 ? 1 : -1;
-          }
-          if (activeFireAnim) {
-            const p = Math.min(1, (performance.now() - activeFireAnim.createdAt) / activeFireAnim.duration);
-            animState.recoil = p < 0.35 ? (1 - p / 0.35) : 0;
-          }
-          drawIsoSoldierSprite(ctx, drawSx, drawSy, m.tileW, m.tileH, unitHere, isUnitSel, snap.coverLevel, animState);
-        }
-
-        if (enemyHere) {
-          drawIsoAlienSprite(ctx, sx, sy, m.tileW, m.tileH, enemyHere, Boolean(selEnemy && selEnemy.id === enemyHere.id));
-        }
-      }
-    }
-
-    // 4. Camada de efeitos visuais 2.5D (disparos traçantes, explosões e dano flutuante)
-    drawBattleVfxLayer(ctx, b, m);
-
-    ctx.restore();
-  }
-
-  renderFloatingUnitOrders(b, selUnit, canvas, isoMetrics);
+  renderFloatingUnitOrders();
 
   if (canvas && canvas.parentElement) {
     let modePill = document.getElementById("iso-mode-pill");
@@ -5351,6 +4964,7 @@ function throwSmokeGrenade(unit, tx, ty) {
   if (tx + 1 < GRID_W) b.smokes.push({ x: tx + 1, y: ty, turns: 2 });
   if (tx - 1 >= 0) b.smokes.push({ x: tx - 1, y: ty, turns: 2 });
 
+  spawnBattleVfx({ type: "floater", x: tx, y: ty, text: "FUMO TÁTICO", color: "#e2e8f0", duration: 760 });
   addBattleLog(`${unit.name} lançou cortina de fumo em (${tx + 1},${ty + 1}).`);
   renderBattle();
 }
@@ -5403,6 +5017,7 @@ function fireAtTarget() {
   }
 
   renderBattle();
+  checkBattleOutcome();
 }
 
 function reloadSelectedUnit() {
@@ -5415,6 +5030,7 @@ function reloadSelectedUnit() {
   }
   unit.ap -= 1;
   unit.ammo = unit.maxAmmo;
+  spawnBattleVfx({ type: "floater", x: unit.x, y: unit.y, text: "RECARREGADO", color: "#38bdf8", duration: 680 });
   addBattleLog(`${unit.name} recarregou a arma (${unit.ammo}/${unit.maxAmmo}).`);
   renderBattle();
 }
@@ -5429,6 +5045,7 @@ function overwatchSelectedUnit() {
   }
   unit.ap -= 1;
   unit.overwatch = true;
+  spawnBattleVfx({ type: "floater", x: unit.x, y: unit.y, text: "VIGILÂNCIA", color: "#facc15", duration: 720 });
   addBattleLog(`${unit.name} entrou em VIGILÂNCIA.`);
   renderBattle();
 }
@@ -5443,6 +5060,7 @@ function hunkerSelectedUnit() {
   }
   unit.ap -= 1;
   unit.hunker = true;
+  spawnBattleVfx({ type: "floater", x: unit.x, y: unit.y, text: "COBERTURA +", color: "#38bdf8", duration: 720 });
   addBattleLog(`${unit.name} assumiu posição defensiva (HUNKER DOWN).`);
   renderBattle();
 }
@@ -5468,6 +5086,7 @@ function useMedkitSelectedUnit() {
   unit.medkits -= 1;
   const heal = unit.role === "Médico" ? 45 : 30;
   unit.hp = Math.min(unit.maxHp, unit.hp + heal);
+  spawnBattleVfx({ type: "floater", x: unit.x, y: unit.y, text: `+${heal} HP`, color: "#4ef2a1", duration: 760 });
   addBattleLog(`${unit.name} recuperou ${heal} HP com Kit Médico (${unit.hp}/${unit.maxHp}).`);
   renderBattle();
 }
@@ -6506,7 +6125,6 @@ if (__ozOrigRenderBattleInner) {
     drawPhase4DynamicAmbientAndParticles(ctx, b, shakenM);
 
     ctx.restore();
-    renderFloatingUnitOrders(b, selUnit, canvas, shakenM);
 
     // Manter loop visual ativo enquanto houver animações/partículas/tremor
     const hasActiveAnim =
