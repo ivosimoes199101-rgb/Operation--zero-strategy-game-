@@ -1,5 +1,5 @@
 // ============================================================================
-// OPERATION ZERO — TACTICAL COMMAND SYSTEM (game_4.js)
+// OPERATION ZERO — TACTICAL COMMAND SYSTEM (game_5-v2.js)
 // Compatível com index.html, 12 Operacionais, Base ZERO, Combate 40x30 (janela 14x12),
 // Campanha de 12 Missões (4 Capítulos), Inimigos Xeno, Granadas e 4 Finais.
 // ============================================================================
@@ -2670,25 +2670,70 @@ function resolveGroundTilePath(battle, gx, gy, surfaceType) {
   return list[index];
 }
 
+const tileTrimBoundsCache = {};
+
+function getTileTrimBounds(tilePath, img) {
+  if (tileTrimBoundsCache[tilePath]) return tileTrimBoundsCache[tilePath];
+  const natW = img.naturalWidth || 128;
+  const natH = img.naturalHeight || 64;
+  const fallback = { sx: 0, sy: 0, sw: natW, sh: natH };
+  try {
+    const off = document.createElement("canvas");
+    off.width = natW;
+    off.height = natH;
+    const octx = off.getContext("2d", { willReadFrequently: true });
+    octx.drawImage(img, 0, 0);
+    const data = octx.getImageData(0, 0, natW, natH).data;
+    let minX = natW, minY = natH, maxX = -1, maxY = -1;
+    for (let y = 0; y < natH; y++) {
+      for (let x = 0; x < natW; x++) {
+        const alpha = data[(y * natW + x) * 4 + 3];
+        if (alpha > 12) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX >= minX && maxY >= minY) {
+      const res = {
+        sx: minX,
+        sy: minY,
+        sw: maxX - minX + 1,
+        sh: maxY - minY + 1
+      };
+      tileTrimBoundsCache[tilePath] = res;
+      return res;
+    }
+  } catch (_) {}
+  tileTrimBoundsCache[tilePath] = fallback;
+  return fallback;
+}
+
 function drawClippedGroundTile(ctx, sx, sy, w, h, fallbackColor, tilePath, gx = 0, gy = 0) {
   const img = tilePath ? groundTileAssets.images[tilePath] : null;
   const isReady = Boolean(tilePath && groundTileAssets.loaded[tilePath] && img && img.complete && img.naturalWidth > 0);
 
   if (!isReady) {
-    drawIsoDiamond(ctx, sx, sy, w + 1.8, h + 1.0, fallbackColor, null, 0);
+    drawIsoDiamond(ctx, sx, sy, w + 1.5, h + 0.75, fallbackColor, null, 0);
     return false;
   }
 
-  // Sobreposição subtil de 2.4px para fundir perfeitamente os tiles e eliminar linhas/fendas pretas entre losangos
-  const drawW = w + 2.4;
-  const aspect = img.naturalHeight / Math.max(1, img.naturalWidth);
-  const drawH = drawW * aspect;
+  // Recorta automaticamente qualquer margem transparente do PNG para que os vértices do losango 2:1 encaixem ao píxel
+  const bounds = getTileTrimBounds(tilePath, img);
 
-  // Alinha o vértice norte do losango com (sy - h * 0.5)
-  const extraH = Math.max(0, drawH - h);
-  const topY = (sy - h * 0.5) - (extraH * 0.08);
+  // Micro-sobreposição proporcional (2:1 exato) para eliminar costuras de sub-píxel sem desalinhar os cantos
+  const bleedW = 1.6;
+  const drawW = w + bleedW;
+  const scale = drawW / Math.max(1, bounds.sw);
+  const drawH = bounds.sh * scale;
 
-  // Variação orgânica determinística (espelhamento horizontal em tiles simétricos) para quebrar repetições em escada
+  // O losango do topo tem exatamente largura drawW e altura drawW * 0.5, centrado em (sx, sy)
+  const topDiamondHalfH = drawW * 0.25;
+  const topY = sy - topDiamondHalfH;
+
+  // Variação orgânica determinística (espelhamento horizontal em tiles simétricos)
   const isSymmetricTile =
     tilePath.includes("grass_") ||
     tilePath.includes("stone_") ||
@@ -2702,10 +2747,18 @@ function drawClippedGroundTile(ctx, sx, sy, w, h, fallbackColor, tilePath, gx = 
     ctx.save();
     ctx.translate(sx, 0);
     ctx.scale(-1, 1);
-    ctx.drawImage(img, -drawW * 0.5, topY, drawW, drawH);
+    ctx.drawImage(
+      img,
+      bounds.sx, bounds.sy, bounds.sw, bounds.sh,
+      -drawW * 0.5, topY, drawW, drawH
+    );
     ctx.restore();
   } else {
-    ctx.drawImage(img, sx - drawW * 0.5, topY, drawW, drawH);
+    ctx.drawImage(
+      img,
+      bounds.sx, bounds.sy, bounds.sw, bounds.sh,
+      sx - drawW * 0.5, topY, drawW, drawH
+    );
   }
   return true;
 }
