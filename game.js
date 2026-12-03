@@ -2537,7 +2537,9 @@ function tryLoadAssetWithFallbacks(primaryPath) {
       }
       return;
     }
-    const url = candidates[attempt++];
+    const path = candidates[attempt++];
+    let url = path;
+    try { url = new URL(path, document.baseURI).href; } catch (_) {}
     img.src = url;
   };
 
@@ -2716,24 +2718,14 @@ function drawClippedGroundTile(ctx, sx, sy, w, h, fallbackColor, tilePath, gx = 
   const isReady = Boolean(tilePath && groundTileAssets.loaded[tilePath] && img && img.complete && img.naturalWidth > 0);
 
   if (!isReady) {
-    drawIsoDiamond(ctx, sx, sy, w + 1.5, h + 0.75, fallbackColor, null, 0);
+    drawIsoDiamond(ctx, sx, sy, w + 1.2, h + 0.6, fallbackColor, null, 0);
     return false;
   }
 
-  // Recorta automaticamente qualquer margem transparente do PNG para que os vértices do losango 2:1 encaixem ao píxel
-  const bounds = getTileTrimBounds(tilePath, img);
-
-  // Micro-sobreposição proporcional (2:1 exato) para eliminar costuras de sub-píxel sem desalinhar os cantos
-  const bleedW = 1.6;
-  const drawW = w + bleedW;
-  const scale = drawW / Math.max(1, bounds.sw);
-  const drawH = bounds.sh * scale;
-
-  // O losango do topo tem exatamente largura drawW e altura drawW * 0.5, centrado em (sx, sy)
-  const topDiamondHalfH = drawW * 0.25;
-  const topY = sy - topDiamondHalfH;
-
-  // Variação orgânica determinística (espelhamento horizontal em tiles simétricos)
+  // Os PNG 128x64 já estão desenhados na grelha isométrica.
+  // Não cortar os píxeis transparentes: isso altera a proporção e desloca os vértices.
+  const drawW = w + 1.2;
+  const drawH = h + 0.6;
   const isSymmetricTile =
     tilePath.includes("grass_") ||
     tilePath.includes("stone_") ||
@@ -2743,23 +2735,23 @@ function drawClippedGroundTile(ctx, sx, sy, w, h, fallbackColor, tilePath, gx = 
     tilePath.includes("tile_alien_soil");
   const mirrorX = isSymmetricTile && ((cellHash(gx, gy, 79) & 1) === 1);
 
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(sx, sy - h * 0.5 - 0.35);
+  ctx.lineTo(sx + w * 0.5 + 0.6, sy);
+  ctx.lineTo(sx, sy + h * 0.5 + 0.35);
+  ctx.lineTo(sx - w * 0.5 - 0.6, sy);
+  ctx.closePath();
+  ctx.clip();
+
   if (mirrorX) {
-    ctx.save();
     ctx.translate(sx, 0);
     ctx.scale(-1, 1);
-    ctx.drawImage(
-      img,
-      bounds.sx, bounds.sy, bounds.sw, bounds.sh,
-      -drawW * 0.5, topY, drawW, drawH
-    );
-    ctx.restore();
+    ctx.drawImage(img, -drawW * 0.5, sy - drawH * 0.5, drawW, drawH);
   } else {
-    ctx.drawImage(
-      img,
-      bounds.sx, bounds.sy, bounds.sw, bounds.sh,
-      sx - drawW * 0.5, topY, drawW, drawH
-    );
+    ctx.drawImage(img, sx - drawW * 0.5, sy - drawH * 0.5, drawW, drawH);
   }
+  ctx.restore();
   return true;
 }
 
@@ -2769,26 +2761,38 @@ function drawIsoTerrainColumn(ctx, sx, sy, w, h, elev, surfaceType, gx, gy, canM
   const stepPx = Math.max(7, Math.round(h * 0.48));
   const hash = ((gx * 73 + gy * 37 + (gx ^ gy) * 13) % 29);
 
-  // Taludes/rampas naturais com sombreamento direcional onde há elevação
+  // Desenhar paredes apenas na borda de um desnível.
+  // Casas vizinhas à mesma altura partilham a plataforma e não criam degraus internos.
   if (elev > 0) {
-    const depthPx = elev * stepPx;
-    ctx.beginPath();
-    ctx.moveTo(sx - hw, sy);
-    ctx.lineTo(sx, sy + hh);
-    ctx.lineTo(sx, sy + hh + depthPx);
-    ctx.lineTo(sx - hw, sy + depthPx);
-    ctx.closePath();
-    ctx.fillStyle = surfaceType === "rock_ridge" ? "#3b3833" : "#2d353a";
-    ctx.fill();
+    const battle = state.battle;
+    const lowerX = getTileElevation(battle, gx + 1, gy);
+    const lowerY = getTileElevation(battle, gx, gy + 1);
+    const depthX = Math.max(0, elev - lowerX) * stepPx;
+    const depthY = Math.max(0, elev - lowerY) * stepPx;
 
-    ctx.beginPath();
-    ctx.moveTo(sx + hw, sy);
-    ctx.lineTo(sx, sy + hh);
-    ctx.lineTo(sx, sy + hh + depthPx);
-    ctx.lineTo(sx + hw, sy + depthPx);
-    ctx.closePath();
-    ctx.fillStyle = surfaceType === "rock_ridge" ? "#24221f" : "#1d2327";
-    ctx.fill();
+    // Face direita: limite com a casa a leste (gx + 1).
+    if (depthX > 0) {
+      ctx.beginPath();
+      ctx.moveTo(sx + hw, sy);
+      ctx.lineTo(sx, sy + hh);
+      ctx.lineTo(sx, sy + hh + depthX);
+      ctx.lineTo(sx + hw, sy + depthX);
+      ctx.closePath();
+      ctx.fillStyle = surfaceType === "rock_ridge" ? "#24221f" : "#1d2327";
+      ctx.fill();
+    }
+
+    // Face esquerda: limite com a casa a sul (gy + 1).
+    if (depthY > 0) {
+      ctx.beginPath();
+      ctx.moveTo(sx - hw, sy);
+      ctx.lineTo(sx, sy + hh);
+      ctx.lineTo(sx, sy + hh + depthY);
+      ctx.lineTo(sx - hw, sy + depthY);
+      ctx.closePath();
+      ctx.fillStyle = surfaceType === "rock_ridge" ? "#3b3833" : "#2d353a";
+      ctx.fill();
+    }
   }
 
   // Paleta de materiais militares coerentes com variação natural (sem contornos de grelha)
