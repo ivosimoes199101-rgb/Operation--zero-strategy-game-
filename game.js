@@ -1235,7 +1235,11 @@ function goToScreen(screenId) {
   if (screenId === "brief") renderIntelligence();
   if (screenId === "tactical") {
     try { window.scrollTo(0, 0); } catch (_) {}
-    if (state.battle) renderBattle();
+    if (state.battle) {
+      renderBattle();
+      setTimeout(() => { if (state.battle) renderBattle(); }, 60);
+      setTimeout(() => { if (state.battle) renderBattle(); }, 220);
+    }
   }
 }
 
@@ -2485,23 +2489,44 @@ function scheduleGroundTileRedraw() {
 
 function tryLoadAssetWithFallbacks(primaryPath) {
   if (groundTileAssets.images[primaryPath]) return;
-  const candidates = [primaryPath];
+  const fileName = primaryPath.split("/").pop();
+  const noHdName = fileName.replace("_HD", "");
+  const rawCandidates = [primaryPath];
 
   if (primaryPath.includes("tile_forest_02_HD.png")) {
-    candidates.push(primaryPath.replace("tile_forest_02_HD.png", "tile_forest_02_H.png"));
+    rawCandidates.push(
+      primaryPath.replace("tile_forest_02_HD.png", "tile_forest_02_H.png"),
+      "assets/tiles/tile_forest_02_H.png",
+      "tile_forest_02_H.png"
+    );
   }
   if (primaryPath.startsWith("assets/tiles/")) {
-    const fileName = primaryPath.split("/").pop();
-    candidates.push(`assets/tiles/HD/${fileName}`);
-    candidates.push(`tiles/${fileName}`);
+    rawCandidates.push(
+      `assets/tiles/${fileName}`,
+      `assets/tiles/HD/${fileName}`,
+      `assets/Tiles/${fileName}`,
+      `tiles/${fileName}`,
+      fileName,
+      `assets/tiles/${noHdName}`,
+      `assets/tiles/HD/${noHdName}`,
+      `tiles/${noHdName}`,
+      noHdName
+    );
   } else if (primaryPath.includes("/props/HD/")) {
-    candidates.push(primaryPath.replace("/props/HD/", "/props/HD/HD/"));
-    candidates.push(primaryPath.replace("/props/HD/", "/props/hd/"));
-    candidates.push(primaryPath.replace("/props/HD/", "/props/"));
+    rawCandidates.push(
+      primaryPath.replace("/props/HD/", "/props/HD/HD/"),
+      primaryPath.replace("/props/HD/", "/props/hd/"),
+      primaryPath.replace("/props/HD/", "/props/"),
+      `assets/props/${fileName}`,
+      fileName
+    );
   }
-  if (primaryPath.endsWith(".png")) {
-    candidates.push(primaryPath.replace(/\.png$/, ".PNG"));
-  }
+
+  const candidates = [];
+  Array.from(new Set(rawCandidates)).forEach((c) => {
+    candidates.push(c);
+    if (c.endsWith(".png")) candidates.push(c.replace(/\.png$/, ".PNG"));
+  });
 
   let attempt = 0;
   const img = new Image();
@@ -2535,7 +2560,8 @@ function tryLoadAssetWithFallbacks(primaryPath) {
 function initGroundTileAssets() {
   const allTilePaths = Array.from(new Set([
     ...Object.values(TILE_ASSETS).flat(),
-    ...ALL_HD_TILES.map((fn) => `${TILE_BASE_DIR}${fn}`)
+    ...ALL_HD_TILES.map((fn) => `${TILE_BASE_DIR}${fn}`),
+    ...Object.values(PROP_ASSETS).map((p) => p.src)
   ]));
   allTilePaths.forEach((srcPath) => {
     tryLoadAssetWithFallbacks(srcPath);
@@ -3900,20 +3926,19 @@ function ensureIsoCanvasStage(gridEl) {
     stage = document.createElement("div");
     stage.id = "oz-iso-stage";
     stage.style.cssText = `
-      position:relative;
-      width:100%;
-      flex:1 1 auto;
-      min-height:220px;
-      border-radius:10px;
+      position:fixed;
+      inset:0;
+      width:100vw;
+      height:100dvh;
+      z-index:1;
       overflow:hidden;
       transform:translateZ(0);
       -webkit-transform:translateZ(0);
       backface-visibility:hidden;
-      border:1px solid rgba(78, 242, 161, 0.34);
       background:radial-gradient(circle at 50% 25%, #16283b 0%, #09111a 75%, #05090f 100%);
-      box-shadow:inset 0 0 24px rgba(0, 0, 0, 0.72);
     `;
-    gridEl.parentElement.insertBefore(stage, gridEl);
+    const tacticalHost = document.getElementById("tactical") || gridEl.parentElement;
+    tacticalHost.appendChild(stage);
 
     const canvas = document.createElement("canvas");
     canvas.id = "iso-battle-canvas";
