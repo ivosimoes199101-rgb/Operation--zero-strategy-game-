@@ -1235,11 +1235,7 @@ function goToScreen(screenId) {
   if (screenId === "brief") renderIntelligence();
   if (screenId === "tactical") {
     try { window.scrollTo(0, 0); } catch (_) {}
-    if (state.battle) {
-      renderBattle();
-      setTimeout(() => { if (state.battle) renderBattle(); }, 60);
-      setTimeout(() => { if (state.battle) renderBattle(); }, 220);
-    }
+    if (state.battle) renderBattle();
   }
 }
 
@@ -2381,92 +2377,81 @@ function drawContinuousTerrainBackdrop(ctx, battle, m) {
 }
 
 // ===========================================================================
-// MÓDULO DE TILES 3D (PONTO 1) & PROPS MILITARES HD (PONTO 2)
+// MÓDULO DE TILES 3D & PROPS DA FASE 1 (operation_zero_fase1_completo.zip)
 // ===========================================================================
-// Configurado para a pasta assets/tiles/ do repositório GitHub com os ficheiros HD:
-// - tile_grass_01_HD.png
-// - tile_grass_02_HD.png
-// - tile_forest_01_HD.png
-// - tile_forest_02_HD.png (e suporte opcional a tile_forest_02_H.png)
-// - tile_trans_grass_forest_01_HD.png
+// Ficheiros incluídos no pacote da Fase 1:
+// - assets/tiles/tile_grass.png
+// - assets/tiles/tile_mud.png
+// - assets/tiles/tile_path.png
+// - assets/tiles/tile_ravine.png
+// - assets/tiles/tile_trans_grass_mud_edge.png
+// - assets/tiles/tile_trans_grass_path_bend.png
+// - assets/tiles/tile_trans_grass_path_corner.png
+// - assets/tiles/tile_trans_grass_path_cross.png
+// - assets/tiles/tile_trans_mud_crater.png
+// - assets/tiles/tile_trans_mud_ravine_edge.png
+// - assets/props/prop_crates.png
+// - assets/props/prop_log.png
+// - assets/props/prop_pine.png
+// - assets/props/prop_rock.png
 const TILE_BASE_DIR = "assets/tiles/";
+const PROP_BASE_DIR = "assets/props/";
 
 const TILE_ASSETS = {
   grass: [
-    `${TILE_BASE_DIR}tile_grass_01_HD.png`,
-    `${TILE_BASE_DIR}tile_grass_02_HD.png`
+    `${TILE_BASE_DIR}tile_grass.png`
   ],
   forestFloor: [
-    `${TILE_BASE_DIR}tile_forest_01_HD.png`,
-    `${TILE_BASE_DIR}tile_forest_02_HD.png`
+    `${TILE_BASE_DIR}tile_mud.png`,
+    `${TILE_BASE_DIR}tile_trans_grass_mud_edge.png`
   ],
-  trans: [
-    `${TILE_BASE_DIR}tile_trans_grass_forest_01_HD.png`,
-    `${TILE_BASE_DIR}tile_grass_02_HD.png`,
-    `${TILE_BASE_DIR}tile_forest_01_HD.png`
+  mud: [
+    `${TILE_BASE_DIR}tile_mud.png`
   ],
-  stone: [
-    `${TILE_BASE_DIR}tile_grass_02_HD.png`
-  ],
-  asphalt: [
-    `${TILE_BASE_DIR}tile_grass_02_HD.png`
-  ],
-  concrete: [
-    `${TILE_BASE_DIR}tile_grass_02_HD.png`
-  ],
-  helipad: [
-    `${TILE_BASE_DIR}tile_grass_01_HD.png`
-  ],
-  dirt: [
-    `${TILE_BASE_DIR}tile_forest_02_HD.png`,
-    `${TILE_BASE_DIR}tile_trans_grass_forest_01_HD.png`
-  ],
-  mudTracks: [
-    `${TILE_BASE_DIR}tile_forest_02_HD.png`
-  ],
-  grassTracks: [
-    `${TILE_BASE_DIR}tile_grass_02_HD.png`,
-    `${TILE_BASE_DIR}tile_trans_grass_forest_01_HD.png`
+  path: [
+    `${TILE_BASE_DIR}tile_path.png`
   ],
   ravine: [
-    `${TILE_BASE_DIR}tile_forest_02_HD.png`
+    `${TILE_BASE_DIR}tile_ravine.png`
+  ],
+  transGrassMud: [
+    `${TILE_BASE_DIR}tile_trans_grass_mud_edge.png`
+  ],
+  transPathBend: [
+    `${TILE_BASE_DIR}tile_trans_grass_path_bend.png`
+  ],
+  transPathCorner: [
+    `${TILE_BASE_DIR}tile_trans_grass_path_corner.png`
+  ],
+  transPathCross: [
+    `${TILE_BASE_DIR}tile_trans_grass_path_cross.png`
   ],
   crater: [
-    `${TILE_BASE_DIR}tile_forest_02_HD.png`
+    `${TILE_BASE_DIR}tile_trans_mud_crater.png`
   ],
-  alienSoil: [
-    `${TILE_BASE_DIR}tile_forest_02_HD.png`,
-    `${TILE_BASE_DIR}tile_forest_01_HD.png`
+  transMudRavine: [
+    `${TILE_BASE_DIR}tile_trans_mud_ravine_edge.png`
   ]
 };
 
-const ALL_HD_TILES = [
-  "tile_grass_01_HD.png",
-  "tile_grass_02_HD.png",
-  "tile_forest_01_HD.png",
-  "tile_forest_02_HD.png",
-  "tile_trans_grass_forest_01_HD.png"
+const ALL_FASE1_TILES = [
+  "tile_grass.png",
+  "tile_mud.png",
+  "tile_path.png",
+  "tile_ravine.png",
+  "tile_trans_grass_mud_edge.png",
+  "tile_trans_grass_path_bend.png",
+  "tile_trans_grass_path_corner.png",
+  "tile_trans_grass_path_cross.png",
+  "tile_trans_mud_crater.png",
+  "tile_trans_mud_ravine_edge.png"
 ];
 
 const PROP_ASSETS = {
-  sandbags_straight: { src: "assets/props/HD/prop_sandbags_straight_01.png", scaleW: 1.38, anchorY: 0.72 },
-  sandbags_curved:   { src: "assets/props/HD/prop_sandbags_curved_01.png",   scaleW: 1.65, anchorY: 0.74 },
-  barbed_wire:       { src: "assets/props/HD/prop_barbed_wire_01.png",       scaleW: 1.25, anchorY: 0.74 },
-  campfire:          { src: "assets/props/HD/prop_campfire_01.png",          scaleW: 1.05, anchorY: 0.75 },
-
-  crates_ammo:       { src: "assets/props/HD/prop_crates_ammo_01.png",       scaleW: 1.18, anchorY: 0.74 },
-  crates_net:        { src: "assets/props/HD/prop_crates_net_01.png",        scaleW: 1.24, anchorY: 0.75 },
-  pallets_barrels:   { src: "assets/props/HD/prop_pallets_barrels_01.png",   scaleW: 1.35, anchorY: 0.74 },
-  generator:         { src: "assets/props/HD/prop_generator_01.png",         scaleW: 1.22, anchorY: 0.74 },
-
-  humvee_closed:     { src: "assets/props/HD/prop_humvee_closed_01.png",     scaleW: 1.85, anchorY: 0.72 },
-  humvee_turret:     { src: "assets/props/HD/prop_humvee_turret_01.png",     scaleW: 1.85, anchorY: 0.72 },
-  truck_military:    { src: "assets/props/HD/prop_truck_military_01.png",    scaleW: 1.92, anchorY: 0.72 },
-
-  tent_camo:         { src: "assets/props/HD/prop_tent_camo_01.png",         scaleW: 1.95, anchorY: 0.74 },
-  tent_camo_net:     { src: "assets/props/HD/prop_tent_camo_net_01.png",     scaleW: 1.95, anchorY: 0.74 },
-  tent_olive:        { src: "assets/props/HD/prop_tent_olive_01.png",        scaleW: 1.88, anchorY: 0.74 },
-  comm_tower:        { src: "assets/props/HD/prop_comm_tower_01.png",        scaleW: 1.18, anchorY: 0.84 }
+  pine:   { src: `${PROP_BASE_DIR}prop_pine.png`,   scaleW: 1.06, anchorY: 0.88, allowMirror: true },
+  rock:   { src: `${PROP_BASE_DIR}prop_rock.png`,   scaleW: 1.00, anchorY: 0.72, allowMirror: true },
+  log:    { src: `${PROP_BASE_DIR}prop_log.png`,    scaleW: 1.02, anchorY: 0.72, allowMirror: true },
+  crates: { src: `${PROP_BASE_DIR}prop_crates.png`, scaleW: 1.00, anchorY: 0.74, allowMirror: false }
 };
 
 const groundTileAssets = {
@@ -2490,34 +2475,20 @@ function scheduleGroundTileRedraw() {
 function tryLoadAssetWithFallbacks(primaryPath) {
   if (groundTileAssets.images[primaryPath]) return;
   const fileName = primaryPath.split("/").pop();
-  const noHdName = fileName.replace("_HD", "");
   const rawCandidates = [primaryPath];
 
-  if (primaryPath.includes("tile_forest_02_HD.png")) {
-    rawCandidates.push(
-      primaryPath.replace("tile_forest_02_HD.png", "tile_forest_02_H.png"),
-      "assets/tiles/tile_forest_02_H.png",
-      "tile_forest_02_H.png"
-    );
-  }
   if (primaryPath.startsWith("assets/tiles/")) {
     rawCandidates.push(
       `assets/tiles/${fileName}`,
-      `assets/tiles/HD/${fileName}`,
       `assets/Tiles/${fileName}`,
       `tiles/${fileName}`,
-      fileName,
-      `assets/tiles/${noHdName}`,
-      `assets/tiles/HD/${noHdName}`,
-      `tiles/${noHdName}`,
-      noHdName
+      fileName
     );
-  } else if (primaryPath.includes("/props/HD/")) {
+  } else if (primaryPath.startsWith("assets/props/")) {
     rawCandidates.push(
-      primaryPath.replace("/props/HD/", "/props/HD/HD/"),
-      primaryPath.replace("/props/HD/", "/props/hd/"),
-      primaryPath.replace("/props/HD/", "/props/"),
       `assets/props/${fileName}`,
+      `assets/Props/${fileName}`,
+      `props/${fileName}`,
       fileName
     );
   }
@@ -2540,7 +2511,7 @@ function tryLoadAssetWithFallbacks(primaryPath) {
         groundTileAssets.failed.push(primaryPath);
       }
       if (typeof console !== "undefined" && console.warn) {
-        console.warn("[OPERATION ZERO] Asset HD não encontrado:", primaryPath);
+        console.warn("[OPERATION ZERO] Asset da Fase 1 não encontrado:", primaryPath);
       }
       return;
     }
@@ -2558,12 +2529,12 @@ function tryLoadAssetWithFallbacks(primaryPath) {
 }
 
 function initGroundTileAssets() {
-  const allTilePaths = Array.from(new Set([
+  const allAssetPaths = Array.from(new Set([
     ...Object.values(TILE_ASSETS).flat(),
-    ...ALL_HD_TILES.map((fn) => `${TILE_BASE_DIR}${fn}`),
+    ...ALL_FASE1_TILES.map((fn) => `${TILE_BASE_DIR}${fn}`),
     ...Object.values(PROP_ASSETS).map((p) => p.src)
   ]));
-  allTilePaths.forEach((srcPath) => {
+  allAssetPaths.forEach((srcPath) => {
     tryLoadAssetWithFallbacks(srcPath);
   });
 }
@@ -2581,64 +2552,105 @@ function cellHash(gx, gy, seed = 1) {
 }
 
 function getBaseZoneCategory(battle, gx, gy, surfaceType) {
+  const s = surfaceType || getCellTerrainSurface(battle, gx, gy);
+  if (s === "dirt_path" || s === "dirt_road" || s === "asphalt_road") return "path";
+  if (s === "rock_ridge") return "ravine";
+
   const mIdx = battle ? battle.missionIndex : 0;
   if (mIdx === 0) {
-    // Floresta Norte (noroeste) e Floresta Sul (centro-sul) -> forest
-    if ((gx <= 17 && gy <= 11) || (gx >= 9 && gx <= 29 && gy >= 21)) return "forest";
-    // Ravina ocidental e zona de impacto sudeste -> forest
-    if ((gx <= 9 && gy >= 12 && gy <= 21) || (gx >= 30 && gy >= 21)) return "forest";
+    // Floresta Norte (noroeste), Floresta Sul (centro-sul) e Zona de Impacto (sudeste) -> solo de lama/floresta
+    if ((gx <= 17 && gy <= 11) || (gx >= 9 && gx <= 29 && gy >= 21) || (gx >= 30 && gy >= 20)) {
+      return "mud";
+    }
     return "grass";
   }
-  return (gx + gy) % 5 === 0 ? "forest" : "grass";
+  return (gx + gy) % 5 === 0 ? "mud" : "grass";
+}
+
+function isPathTileAt(battle, gx, gy) {
+  if (gx < 0 || gx >= GRID_W || gy < 0 || gy >= GRID_H) return false;
+  return getBaseZoneCategory(battle, gx, gy) === "path";
+}
+
+function isRavineTileAt(battle, gx, gy) {
+  if (gx < 0 || gx >= GRID_W || gy < 0 || gy >= GRID_H) return false;
+  return getBaseZoneCategory(battle, gx, gy) === "ravine";
 }
 
 function resolveGroundTilePath(battle, gx, gy, surfaceType) {
   const mIdx = battle ? battle.missionIndex : 0;
   const h = cellHash(gx, gy, 31);
+  const zone = getBaseZoneCategory(battle, gx, gy, surfaceType);
 
+  // 1. Trilhos e caminhos com deteção automática de cruzamentos, curvas e cantos
+  if (zone === "path") {
+    const n = isPathTileAt(battle, gx, gy - 1);
+    const s = isPathTileAt(battle, gx, gy + 1);
+    const w = isPathTileAt(battle, gx - 1, gy);
+    const e = isPathTileAt(battle, gx + 1, gy);
+    const count = (n ? 1 : 0) + (s ? 1 : 0) + (w ? 1 : 0) + (e ? 1 : 0);
+
+    if (count >= 3) {
+      return `${TILE_BASE_DIR}tile_trans_grass_path_cross.png`;
+    }
+    if (count === 2 && !((n && s) || (w && e))) {
+      return (h & 1) === 0
+        ? `${TILE_BASE_DIR}tile_trans_grass_path_bend.png`
+        : `${TILE_BASE_DIR}tile_trans_grass_path_corner.png`;
+    }
+    return `${TILE_BASE_DIR}tile_path.png`;
+  }
+
+  // 2. Ravina ocidental (Setor C)
+  if (zone === "ravine") {
+    return `${TILE_BASE_DIR}tile_ravine.png`;
+  }
+
+  // 3. Crateras na zona de impacto alienígena (Setor F) e clareira central
   if (mIdx === 0) {
-    // 1. Floresta Norte (noroeste) e Floresta Sul (centro-sul): tile_forest_01_HD e tile_forest_02_HD
-    if ((gx <= 17 && gy <= 11) || (gx >= 9 && gx <= 29 && gy >= 21)) {
-      return TILE_ASSETS.forestFloor[h % TILE_ASSETS.forestFloor.length];
-    }
-
-    // 2. Ravina ocidental e Zona de impacto sudeste: mistura densa de solo florestal
-    if ((gx <= 10 && gy >= 12 && gy <= 21) || (gx >= 30 && gy >= 20)) {
-      return TILE_ASSETS.forestFloor[(gx + gy) % TILE_ASSETS.forestFloor.length];
-    }
-
-    // 3. Trilhos e caminhos: transição relva/floresta e relva pisada
-    if (surfaceType === "dirt_path" || surfaceType === "dirt_road") {
-      return TILE_ASSETS.trans[h % TILE_ASSETS.trans.length];
+    const isLandingCrater =
+      (gx === 35 && gy === 23) ||
+      (gx === 33 && gy === 25) ||
+      (gx === 37 && gy === 22) ||
+      (gx === 19 && gy === 16);
+    if (isLandingCrater) {
+      return `${TILE_BASE_DIR}tile_trans_mud_crater.png`;
     }
   }
 
-  // 4. Transição automática entre zonas de relva e floresta usando tile_trans_grass_forest_01_HD.png
-  const ownZone = getBaseZoneCategory(battle, gx, gy, surfaceType);
-  const dirs = [
-    [1, 0], [-1, 0], [0, 1], [0, -1]
-  ];
-  let touchesDifferentZone = false;
+  // 4. Transições automáticas de borda (lama/ravina e relva/lama)
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  if (zone === "mud") {
+    for (const [dx, dy] of dirs) {
+      if (isRavineTileAt(battle, gx + dx, gy + dy)) {
+        return `${TILE_BASE_DIR}tile_trans_mud_ravine_edge.png`;
+      }
+    }
+    for (const [dx, dy] of dirs) {
+      const nx = gx + dx;
+      const ny = gy + dy;
+      if (nx >= 0 && nx < GRID_W && ny >= 0 && ny < GRID_H) {
+        if (getBaseZoneCategory(battle, nx, ny) === "grass") {
+          return `${TILE_BASE_DIR}tile_trans_grass_mud_edge.png`;
+        }
+      }
+    }
+    return `${TILE_BASE_DIR}tile_mud.png`;
+  }
+
+  // Zona de relva (padrão)
   for (const [dx, dy] of dirs) {
     const nx = gx + dx;
     const ny = gy + dy;
     if (nx >= 0 && nx < GRID_W && ny >= 0 && ny < GRID_H) {
-      const neighborSurface = getCellTerrainSurface(battle, nx, ny);
-      const neighborZone = getBaseZoneCategory(battle, nx, ny, neighborSurface);
-      if (neighborZone !== ownZone) {
-        touchesDifferentZone = true;
-        break;
+      const nz = getBaseZoneCategory(battle, nx, ny);
+      if (nz === "mud") {
+        return `${TILE_BASE_DIR}tile_trans_grass_mud_edge.png`;
       }
     }
   }
 
-  if (touchesDifferentZone) {
-    return `${TILE_BASE_DIR}tile_trans_grass_forest_01_HD.png`;
-  }
-
-  const list = ownZone === "forest" ? TILE_ASSETS.forestFloor : TILE_ASSETS.grass;
-  const index = cellHash(gx, gy, 97) % list.length;
-  return list[index];
+  return `${TILE_BASE_DIR}tile_grass.png`;
 }
 
 function drawClippedGroundTile(ctx, sx, sy, w, h, fallbackColor, tilePath, gx = 0, gy = 0) {
@@ -2652,7 +2664,8 @@ function drawClippedGroundTile(ctx, sx, sy, w, h, fallbackColor, tilePath, gx = 
 
   const drawW = w + 1.2;
   const drawH = h + 0.6;
-  const mirrorX = (cellHash(gx, gy, 79) & 1) === 1;
+  const isDirectionalTrans = tilePath.includes("_trans_");
+  const mirrorX = !isDirectionalTrans && ((cellHash(gx, gy, 79) & 1) === 1);
 
   ctx.save();
   ctx.beginPath();
@@ -2710,7 +2723,7 @@ function drawIsoTerrainColumn(ctx, sx, sy, w, h, elev, surfaceType, gx, gy, canM
     }
   }
 
-  // Paleta de materiais militares coerentes com variação natural (sem contornos de grelha)
+  // Paleta de materiais militares coerentes com variação natural (fallback se imagem ainda não carregou)
   const palette = {
     forest_ground: ["#243827", "#29402c", "#213324"],
     dirt_road: ["#4b3c2b", "#534330", "#443627"],
@@ -2727,59 +2740,31 @@ function drawIsoTerrainColumn(ctx, sx, sy, w, h, elev, surfaceType, gx, gy, canM
   const tilePath = resolveGroundTilePath(state.battle, gx, gy, surfaceType);
   const drewSpriteTile = drawClippedGroundTile(ctx, sx, sy, w, h, baseFill, tilePath, gx, gy);
 
-  // Texturas e detalhes realistas de terreno (usados como fallback ou em pisos urbanos sem sprite)
   if (!drewSpriteTile) {
-  if (surfaceType === "asphalt_road") {
-    ctx.strokeStyle = "rgba(15, 23, 42, 0.5)";
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    ctx.moveTo(sx - hw * 0.45, sy - hh * 0.1);
-    ctx.lineTo(sx + hw * 0.25, sy + hh * 0.35);
-    ctx.stroke();
-    if ((gy === 5 || gy === 6) && gx % 2 === 0) {
-      ctx.strokeStyle = "rgba(250, 204, 21, 0.45)";
-      ctx.lineWidth = 1.6;
+    if (surfaceType === "asphalt_road") {
+      ctx.strokeStyle = "rgba(15, 23, 42, 0.5)";
+      ctx.lineWidth = 1.1;
       ctx.beginPath();
-      ctx.moveTo(sx - hw * 0.34, sy - hh * 0.24);
-      ctx.lineTo(sx + hw * 0.34, sy + hh * 0.24);
+      ctx.moveTo(sx - hw * 0.45, sy - hh * 0.1);
+      ctx.lineTo(sx + hw * 0.25, sy + hh * 0.35);
       ctx.stroke();
-    }
-  } else if (surfaceType === "dirt_road" || surfaceType === "dirt_path") {
-    ctx.strokeStyle = "rgba(38, 26, 15, 0.38)";
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.moveTo(sx - hw * 0.5, sy - hh * 0.18);
-    ctx.lineTo(sx + hw * 0.45, sy + hh * 0.28);
-    ctx.moveTo(sx - hw * 0.35, sy + hh * 0.12);
-    ctx.lineTo(sx + hw * 0.5, sy - hh * 0.12);
-    ctx.stroke();
-  } else if (surfaceType === "concrete_sidewalk") {
-    ctx.strokeStyle = "rgba(15, 23, 42, 0.34)";
-    ctx.lineWidth = 1.0;
-    ctx.beginPath();
-    ctx.moveTo(sx - hw * 0.55, sy - hh * 0.55);
-    ctx.lineTo(sx + hw * 0.55, sy + hh * 0.55);
-    ctx.stroke();
-  } else if (surfaceType === "forest_ground" || surfaceType === "tactical_earth") {
-    if (hash < 10) {
-      ctx.strokeStyle = surfaceType === "forest_ground" ? "rgba(122, 188, 92, 0.48)" : "rgba(156, 172, 138, 0.34)";
+    } else if (surfaceType === "dirt_road" || surfaceType === "dirt_path") {
+      ctx.strokeStyle = "rgba(38, 26, 15, 0.38)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(sx - hw * 0.5, sy - hh * 0.18);
+      ctx.lineTo(sx + hw * 0.45, sy + hh * 0.28);
+      ctx.stroke();
+    } else if (hash < 10) {
+      ctx.strokeStyle = "rgba(122, 188, 92, 0.48)";
       ctx.lineWidth = 1.25;
       ctx.beginPath();
       ctx.moveTo(sx - 4.5, sy + 1.5);
       ctx.lineTo(sx - 6.5, sy - 4.2);
-      ctx.moveTo(sx - 1.5, sy + 2);
-      ctx.lineTo(sx - 1.0, sy - 4.8);
       ctx.moveTo(sx + 2.0, sy + 1.8);
       ctx.lineTo(sx + 4.2, sy - 3.8);
       ctx.stroke();
     }
-  } else if (hash % 5 === 0) {
-    ctx.fillStyle = "rgba(168, 162, 158, 0.28)";
-    ctx.beginPath();
-    ctx.arc(sx + 3, sy + 1, 1.8, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
   }
 
   // Perspetiva atmosférica e iluminação direcional suave do topo-esquerdo para baixo-direito
@@ -2810,7 +2795,7 @@ function drawIsoBoardSkirt(ctx, battle, m) {
   drawContinuousTerrainBackdrop(ctx, battle, m);
 }
 
-function drawMilitaryPropSprite(ctx, sx, sy, w, h, propKey) {
+function drawMilitaryPropSprite(ctx, sx, sy, w, h, propKey, gx = 0, gy = 0) {
   const spec = PROP_ASSETS[propKey];
   if (!spec) return false;
   const img = groundTileAssets.images[spec.src];
@@ -2820,20 +2805,21 @@ function drawMilitaryPropSprite(ctx, sx, sy, w, h, propKey) {
   const drawW = w * spec.scaleW;
   const aspect = img.naturalHeight / Math.max(1, img.naturalWidth);
   const drawH = drawW * aspect;
+  const mirrorX = spec.allowMirror && ((cellHash(gx, gy, 43) & 1) === 1);
 
   ctx.save();
   ctx.beginPath();
-  ctx.ellipse(sx, sy + h * 0.06, drawW * 0.34, h * 0.28, 0, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(4, 8, 6, 0.52)";
+  ctx.ellipse(sx, sy + h * 0.05, drawW * 0.34, h * 0.26, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(4, 8, 6, 0.50)";
   ctx.fill();
 
-  ctx.drawImage(
-    img,
-    sx - drawW * 0.5,
-    sy - drawH * spec.anchorY,
-    drawW,
-    drawH
-  );
+  if (mirrorX) {
+    ctx.translate(sx, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(img, -drawW * 0.5, sy - drawH * spec.anchorY, drawW, drawH);
+  } else {
+    ctx.drawImage(img, sx - drawW * 0.5, sy - drawH * spec.anchorY, drawW, drawH);
+  }
   ctx.restore();
   return true;
 }
@@ -2841,28 +2827,28 @@ function drawMilitaryPropSprite(ctx, sx, sy, w, h, propKey) {
 function resolveMilitaryPropKey(tileType, isForestMission, gx, gy) {
   const hVal = cellHash(gx, gy, 19);
   const isCampOrUrban = !isForestMission || (gx >= 24 && gy <= 12);
-  const isHelipadOrClearing = isForestMission && ((gx <= 11 && gy >= 22) || (gx >= 12 && gx <= 28 && gy >= 10 && gy <= 21));
 
-  if (tileType === 3 && isCampOrUrban) {
-    if (gx === 35 && gy === 3) return "comm_tower";
-    const tents = ["tent_camo", "tent_camo_net", "tent_olive"];
-    return tents[hVal % tents.length];
+  // Tile 3 -> Pinheiro (prop_pine.png) nas zonas de floresta; fallback para estruturas no acampamento
+  if (tileType === 3) {
+    if (isForestMission && !isCampOrUrban) return "pine";
+    if (!isCampOrUrban) return "pine";
+    return null;
   }
 
-  if (tileType === 2 && (isCampOrUrban || isHelipadOrClearing)) {
-    const vehicles = ["humvee_closed", "humvee_turret", "truck_military"];
-    return vehicles[hVal % vehicles.length];
+  // Tile 2 -> Rocha (prop_rock.png) ou Tronco caído (prop_log.png)
+  if (tileType === 2) {
+    if (gx <= 11 && gy >= 12 && gy <= 21) return "rock";
+    return (hVal % 2 === 0) ? "rock" : "log";
   }
 
+  // Tile 4 -> Caixas militares (prop_crates.png)
   if (tileType === 4) {
-    const supplies = ["crates_ammo", "crates_net", "pallets_barrels", "generator"];
-    return supplies[hVal % supplies.length];
+    return "crates";
   }
 
+  // Tile 1 -> Cobertura baixa: tronco caído (prop_log.png) na floresta ou caixas (prop_crates.png)
   if (tileType === 1) {
-    if (isCampOrUrban && hVal % 5 === 0) return "campfire";
-    if (hVal % 4 === 0) return "barbed_wire";
-    return (hVal % 2 === 0) ? "sandbags_straight" : "sandbags_curved";
+    return (isForestMission && hVal % 2 === 0) ? "log" : "crates";
   }
 
   return null;
@@ -2873,7 +2859,7 @@ function drawIsoCoverBlock(ctx, sx, sy, w, h, wallH, tileType, isForestMission =
   const isContainerOrWall = tileType === 2;
   const isCrate = tileType === 4;
   const propKey = resolveMilitaryPropKey(tileType, isForestMission, gx, gy);
-  if (propKey && drawMilitaryPropSprite(ctx, sx, sy, w, h, propKey)) {
+  if (propKey && drawMilitaryPropSprite(ctx, sx, sy, w, h, propKey, gx, gy)) {
     return;
   }
   const hVal = cellHash(gx, gy, 19);
@@ -2887,7 +2873,7 @@ function drawIsoCoverBlock(ctx, sx, sy, w, h, wallH, tileType, isForestMission =
   const effWallH = isBuilding ? wallH * 1.95 : isContainerOrWall ? wallH * 1.15 : wallH * 0.62;
   const topY = sy - effWallH;
 
-  // Sombra direcional longa (luz solar a 45º) + sombra de contacto densa
+  // Sombra direcional longa + sombra de contacto densa
   ctx.save();
   ctx.beginPath();
   ctx.ellipse(sx + w * 0.28, sy + h * 0.16, cw * 0.78, ch * 0.52, -0.26, 0, Math.PI * 2);
@@ -2900,168 +2886,36 @@ function drawIsoCoverBlock(ctx, sx, sy, w, h, wallH, tileType, isForestMission =
   ctx.fill();
   ctx.restore();
 
-  // 1. ÁRVORES REALISTAS COM RAMAGEM IRREGULAR, TEXTURA DE FOLHAGEM E SOMBRA PROJETADA (XCOM 2)
+  // Fallback vetorial apenas caso algum sprite não carregue
   if (isBuilding && isForestMission) {
     ctx.save();
-    const treeScale = 0.86 + (hVal % 5) * 0.08;
-    const lean = ((hVal % 3) - 1) * 1.6;
-    const trunkH = effWallH * 1.45 * treeScale;
-    const trunkW = Math.max(3.2, chw * 0.14 * treeScale);
-
-    // Sombra direcional longa da copa e do tronco no chão
-    ctx.beginPath();
-    ctx.ellipse(sx + cw * 0.42, sy + ch * 0.22, cw * 0.68 * treeScale, ch * 0.36 * treeScale, -0.32, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(4, 9, 6, 0.48)";
-    ctx.fill();
-
-    // Raízes e tronco com casca texturizada e lado sombreado
+    const trunkH = effWallH * 1.45;
+    const trunkW = Math.max(3.2, chw * 0.14);
     ctx.fillStyle = "#342214";
+    ctx.fillRect(sx - trunkW, sy - trunkH, trunkW * 2, trunkH);
+    ctx.fillStyle = "#18301d";
     ctx.beginPath();
-    ctx.moveTo(sx - trunkW * 1.5, sy + chh * 0.14);
-    ctx.lineTo(sx + lean - trunkW * 0.45, sy - trunkH);
-    ctx.lineTo(sx + lean + trunkW * 0.45, sy - trunkH);
-    ctx.lineTo(sx + trunkW * 1.5, sy + chh * 0.14);
+    ctx.moveTo(sx, sy - trunkH * 1.15);
+    ctx.lineTo(sx + cw * 0.42, sy - trunkH * 0.25);
+    ctx.lineTo(sx - cw * 0.42, sy - trunkH * 0.25);
     ctx.closePath();
     ctx.fill();
-
-    ctx.fillStyle = "#1c1109";
-    ctx.beginPath();
-    ctx.moveTo(sx, sy + chh * 0.14);
-    ctx.lineTo(sx + lean, sy - trunkH);
-    ctx.lineTo(sx + lean + trunkW * 0.45, sy - trunkH);
-    ctx.lineTo(sx + trunkW * 1.5, sy + chh * 0.14);
-    ctx.closePath();
-    ctx.fill();
-
-    // Tufos irregulares de conífera/pinheiro (sem formas lisas de cartoon)
-    const tiers = [
-      { yOff: 0.24, spread: cw * 0.46 * treeScale, hTier: ch * 0.62 * treeScale, tufts: 11 },
-      { yOff: 0.44, spread: cw * 0.39 * treeScale, hTier: ch * 0.56 * treeScale, tufts: 9 },
-      { yOff: 0.64, spread: cw * 0.30 * treeScale, hTier: ch * 0.48 * treeScale, tufts: 8 },
-      { yOff: 0.82, spread: cw * 0.20 * treeScale, hTier: ch * 0.40 * treeScale, tufts: 6 },
-      { yOff: 0.98, spread: cw * 0.10 * treeScale, hTier: ch * 0.30 * treeScale, tufts: 4 }
-    ];
-
-    tiers.forEach((tier, tIdx) => {
-      const cy = sy - trunkH * tier.yOff;
-      const cx = sx + lean * tier.yOff;
-
-      // Sub-tufos orgânicos com variação de luz (topo-esquerdo) e sombra profunda (base-direita)
-      for (let i = 0; i < tier.tufts; i++) {
-        const ang = (Math.PI * 2 * i) / tier.tufts + (hVal + tIdx) * 0.41;
-        const radScale = 0.55 + ((cellHash(gx + i, gy + tIdx, 53) % 45) / 100);
-        const tx = cx + Math.cos(ang) * tier.spread * radScale;
-        const ty = cy + Math.sin(ang) * tier.hTier * 0.52 * radScale + Math.abs(Math.cos(ang)) * 2.2;
-        const rx = tier.spread * (0.28 + (i % 3) * 0.06);
-        const ry = tier.hTier * (0.26 + (i % 2) * 0.06);
-
-        // Sombra profunda do tufo
-        ctx.fillStyle = "#0e1d12";
-        ctx.beginPath();
-        ctx.ellipse(tx + 1.5, ty + 2.0, rx, ry, ang * 0.25, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Folhagem média
-        const isLitSide = Math.cos(ang) < 0.15 && Math.sin(ang) < 0.35;
-        ctx.fillStyle = isLitSide ? "#26472c" : "#18301d";
-        ctx.beginPath();
-        ctx.ellipse(tx, ty, rx * 0.92, ry * 0.88, ang * 0.25, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Micro-agulhas / realces orgânicos no lado iluminado
-        if (isLitSide) {
-          ctx.fillStyle = "#365f3d";
-          ctx.beginPath();
-          ctx.ellipse(tx - rx * 0.22, ty - ry * 0.22, rx * 0.48, ry * 0.44, -0.3, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-    });
-
     ctx.restore();
     return;
   }
 
-  // 2. ROCHEDOS NATURAIS / TRONCOS CAÍDOS NA FLORESTA E RAVINA
   if (isContainerOrWall && isForestMission) {
     ctx.save();
-    if (variant === 0 || variant === 1) {
-      // Rocha granítica multifacetada com musgo
-      ctx.fillStyle = "#4b504c";
-      ctx.beginPath();
-      ctx.moveTo(sx - chw * 0.85, sy + chh * 0.15);
-      ctx.lineTo(sx - chw * 0.55, topY + chh * 0.25);
-      ctx.lineTo(sx - chw * 0.05, topY - chh * 0.15);
-      ctx.lineTo(sx + chw * 0.55, topY + chh * 0.18);
-      ctx.lineTo(sx + chw * 0.88, sy + chh * 0.22);
-      ctx.lineTo(sx + chw * 0.15, sy + chh * 0.58);
-      ctx.closePath();
-      ctx.fill();
-
-      // Face sombreada direita da rocha
-      ctx.fillStyle = "#2d312e";
-      ctx.beginPath();
-      ctx.moveTo(sx - chw * 0.05, topY - chh * 0.15);
-      ctx.lineTo(sx + chw * 0.55, topY + chh * 0.18);
-      ctx.lineTo(sx + chw * 0.88, sy + chh * 0.22);
-      ctx.lineTo(sx + chw * 0.15, sy + chh * 0.58);
-      ctx.lineTo(sx + chw * 0.05, topY + chh * 0.45);
-      ctx.closePath();
-      ctx.fill();
-
-      // Manchas de musgo no topo
-      ctx.fillStyle = "rgba(63, 102, 54, 0.65)";
-      ctx.beginPath();
-      ctx.ellipse(sx - chw * 0.18, topY + chh * 0.12, chw * 0.34, chh * 0.22, -0.2, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      // Tronco caído texturizado (cobertura alta natural)
-      ctx.fillStyle = "#4a3522";
-      ctx.strokeStyle = "#261a10";
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(sx - chw * 0.95, sy - chh * 0.15);
-      ctx.lineTo(sx + chw * 0.85, sy + chh * 0.38);
-      ctx.lineTo(sx + chw * 0.95, sy + chh * 0.10);
-      ctx.lineTo(sx - chw * 0.85, sy - chh * 0.42);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Corte circular na ponta do tronco
-      ctx.fillStyle = "#8c6946";
-      ctx.beginPath();
-      ctx.ellipse(sx + chw * 0.90, sy + chh * 0.24, chw * 0.14, chh * 0.24, 0.3, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    ctx.fillStyle = variant % 2 === 0 ? "#4b504c" : "#4a3522";
+    ctx.beginPath();
+    ctx.ellipse(sx, sy - chh * 0.2, chw * 0.78, chh * 0.58, 0, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
     return;
   }
 
-  // 3. SACOS DE AREIA / CAIXAS DE MUNIÇÃO (COBERTURA BAIXA REALISTA)
   if (isCrate || tileType === 1) {
     ctx.save();
-    if (isForestMission && variant % 2 === 0) {
-      // Barricada de Sacos de Areia militares
-      const bagCols = ["#7c7259", "#69604a", "#8a7f64"];
-      for (let row = 0; row < 2; row++) {
-        for (let i = -1; i <= 1; i++) {
-          const bx = sx + i * (chw * 0.44) + (row % 2) * 3;
-          const by = sy - row * (chh * 0.38) + Math.abs(i) * 1.5;
-          ctx.fillStyle = bagCols[(i + row + 3) % bagCols.length];
-          ctx.strokeStyle = "#363125";
-          ctx.lineWidth = 1.0;
-          ctx.beginPath();
-          ctx.ellipse(bx, by, chw * 0.28, chh * 0.24, 0.18, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-        }
-      }
-      ctx.restore();
-      return;
-    }
-
-    // Caixa Militar Verde-Oliva / Metal Reforçado
     const boxLeft = "#49583e";
     const boxRight = "#303b29";
     const boxTop = "#5f7251";
@@ -3075,9 +2929,6 @@ function drawIsoCoverBlock(ctx, sx, sy, w, h, wallH, tileType, isForestMission =
     ctx.closePath();
     ctx.fillStyle = boxLeft;
     ctx.fill();
-    ctx.strokeStyle = "#1c2418";
-    ctx.lineWidth = 1.1;
-    ctx.stroke();
 
     ctx.beginPath();
     ctx.moveTo(sx + chw, topY);
@@ -3087,34 +2938,16 @@ function drawIsoCoverBlock(ctx, sx, sy, w, h, wallH, tileType, isForestMission =
     ctx.closePath();
     ctx.fillStyle = boxRight;
     ctx.fill();
-    ctx.stroke();
 
     drawIsoDiamond(ctx, sx, topY, cw, ch, boxTop, boxTrim, 1.0);
-
-    // Faixa tática amarela/stencil na caixa
-    ctx.strokeStyle = "rgba(234, 179, 8, 0.65)";
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(sx - chw * 0.75, topY + effWallH * 0.45);
-    ctx.lineTo(sx - chw * 0.20, topY + chh * 0.65 + effWallH * 0.45);
-    ctx.stroke();
     ctx.restore();
     return;
   }
 
-  // 4. ESTRUTURAS MILITARES / CONTENTORES / TENDAS (SETOR B E MISSÕES URBANAS)
-  let leftCol, rightCol, topCol, borderCol;
-  if (isBuilding) {
-    leftCol = "#445045";
-    rightCol = "#2b332c";
-    topCol = "#59685a";
-    borderCol = "#889989";
-  } else {
-    leftCol = "#3d4d3a";
-    rightCol = "#253023";
-    topCol = "#50644c";
-    borderCol = "#7d9678";
-  }
+  let leftCol = isBuilding ? "#445045" : "#3d4d3a";
+  let rightCol = isBuilding ? "#2b332c" : "#253023";
+  let topCol = isBuilding ? "#59685a" : "#50644c";
+  let borderCol = isBuilding ? "#889989" : "#7d9678";
 
   ctx.beginPath();
   ctx.moveTo(sx - chw, topY);
@@ -3124,9 +2957,6 @@ function drawIsoCoverBlock(ctx, sx, sy, w, h, wallH, tileType, isForestMission =
   ctx.closePath();
   ctx.fillStyle = leftCol;
   ctx.fill();
-  ctx.strokeStyle = "#161d17";
-  ctx.lineWidth = 1.1;
-  ctx.stroke();
 
   ctx.beginPath();
   ctx.moveTo(sx + chw, topY);
@@ -3136,17 +2966,7 @@ function drawIsoCoverBlock(ctx, sx, sy, w, h, wallH, tileType, isForestMission =
   ctx.closePath();
   ctx.fillStyle = rightCol;
   ctx.fill();
-  ctx.stroke();
 
-  // Nervuras verticais de contentor/tenda
-  ctx.strokeStyle = "rgba(15, 23, 18, 0.45)";
-  ctx.lineWidth = 1.0;
-  for (let k = 0.25; k <= 0.75; k += 0.25) {
-    ctx.beginPath();
-    ctx.moveTo(sx - chw * k, topY + chh * (1 - k));
-    ctx.lineTo(sx - chw * k, sy + chh * (1 - k));
-    ctx.stroke();
-  }
   drawIsoDiamond(ctx, sx, topY, cw, ch, topCol, borderCol, 1.1);
 }
 
@@ -3926,19 +3746,20 @@ function ensureIsoCanvasStage(gridEl) {
     stage = document.createElement("div");
     stage.id = "oz-iso-stage";
     stage.style.cssText = `
-      position:fixed;
-      inset:0;
-      width:100vw;
-      height:100dvh;
-      z-index:1;
+      position:relative;
+      width:100%;
+      flex:1 1 auto;
+      min-height:220px;
+      border-radius:10px;
       overflow:hidden;
       transform:translateZ(0);
       -webkit-transform:translateZ(0);
       backface-visibility:hidden;
+      border:1px solid rgba(78, 242, 161, 0.34);
       background:radial-gradient(circle at 50% 25%, #16283b 0%, #09111a 75%, #05090f 100%);
+      box-shadow:inset 0 0 24px rgba(0, 0, 0, 0.72);
     `;
-    const tacticalHost = document.getElementById("tactical") || gridEl.parentElement;
-    tacticalHost.appendChild(stage);
+    gridEl.parentElement.insertBefore(stage, gridEl);
 
     const canvas = document.createElement("canvas");
     canvas.id = "iso-battle-canvas";
