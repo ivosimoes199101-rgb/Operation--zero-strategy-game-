@@ -1539,10 +1539,11 @@ function createMissionMap(missionIndex) {
   const grid = Array.from({ length: GRID_H }, () => Array(GRID_W).fill(0));
 
   if (missionIndex === 0) {
-    // MISSÃO 01 — mapa 40x30 inspirado na referência: seis setores e rotas interligadas.
+    // MISSÃO 01 — Distribuição topológica fiel ao mapa tático de 6 setores (40x30)
     const inBounds = (x, y) => x >= 0 && x < GRID_W && y >= 0 && y < GRID_H;
     const put = (x, y, type) => { if (inBounds(x, y)) grid[y][x] = type; };
     const road = new Set();
+
     const addPath = (x1, y1, x2, y2, width = 1) => {
       let x = x1, y = y1;
       const dx = Math.sign(x2 - x1), dy = Math.sign(y2 - y1);
@@ -1558,86 +1559,105 @@ function createMissionMap(missionIndex) {
       }
     };
     const isRoad = (x, y) => road.has(`${x},${y}`);
-    const scatter = (x1, y1, x2, y2, stepX, stepY, type, skip = 0) => {
-      for (let y = y1; y <= y2; y += stepY) {
-        for (let x = x1; x <= x2; x += stepX) {
-          const hash = (x * 17 + y * 31 + x * y * 3) % 11;
-          if (hash >= skip && !isRoad(x, y)) put(x, y, type);
+
+    const scatterOrganic = (x1, y1, x2, y2, type, densityPct, seed) => {
+      for (let y = y1; y <= y2; y++) {
+        for (let x = x1; x <= x2; x++) {
+          if (isRoad(x, y)) continue;
+          const h = ((x * 73 + y * 137 + seed * 31) ^ (x * 19)) % 100;
+          if (Math.abs(h) < densityPct) put(x, y, type);
         }
       }
     };
 
-    // Ligações principais: acesso ocidental, trilho central, desvio oriental e entrada sul.
-    addPath(5, 27, 8, 22, 1);   // inserção -> floresta sul
-    addPath(8, 22, 14, 17, 1);  // floresta sul -> clareira
-    addPath(14, 17, 22, 15, 1);
-    addPath(22, 15, 30, 11, 1); // clareira -> acampamento
-    addPath(30, 11, 34, 7, 1);
-    addPath(14, 17, 8, 13, 1);  // ligação ravina
-    addPath(8, 13, 5, 8, 1);
-    addPath(22, 15, 25, 22, 1); // ligação floresta sul
-    addPath(25, 22, 32, 25, 1);
-    addPath(32, 25, 36, 24, 1); // entrada zona alienígena
-    addPath(8, 13, 17, 9, 1);   // trilho norte
-    addPath(17, 9, 25, 8, 1);
-    addPath(25, 8, 31, 5, 1);
+    // 1. ROTAS TÁTICAS (Contornam a clareira central e ligam os 6 setores)
+    // Saída do Heliporto (SW) para bifurcação oeste e sul
+    addPath(6, 26, 9, 22, 1);
+    // Rota Flanco Oeste: Ravina (Setor C) -> Floresta Norte (Setor A) -> Acampamento (Setor B)
+    addPath(9, 22, 6, 17, 1);
+    addPath(6, 17, 6, 10, 1);
+    addPath(6, 10, 13, 6, 1);
+    addPath(13, 6, 23, 6, 1);
+    addPath(23, 6, 29, 6, 1);
+    // Rota Perímetro Norte da Clareira (liga Ravina ao Acampamento por cima da clareira)
+    addPath(9, 12, 16, 10, 1);
+    addPath(16, 10, 25, 9, 1);
+    addPath(25, 9, 30, 8, 1);
+    // Rota Flanco Sul: Floresta Sul (Setor E) -> Zona de Impacto (Setor F)
+    addPath(9, 22, 16, 24, 1);
+    addPath(16, 24, 24, 24, 1);
+    addPath(24, 24, 31, 24, 1);
+    addPath(31, 24, 35, 24, 1);
+    // Ligação Leste: Acampamento (Setor B) -> Zona Alienígena (Setor F)
+    addPath(33, 9, 34, 16, 1);
+    addPath(34, 16, 35, 22, 1);
+    // Acessos táticos diretos à Clareira Central (Setor D)
+    addPath(11, 16, 15, 15, 0);
+    addPath(26, 15, 31, 15, 0);
 
-    // Setor A — floresta norte (noroeste): árvores e rochas em grupos irregulares.
-    scatter(1, 0, 17, 11, 2, 2, 3, 3);
-    scatter(0, 1, 17, 11, 4, 3, 2, 5);
-    // Pequenas aberturas para circulação entre árvores.
-    [[5,4],[6,4],[10,6],[11,6],[13,3],[14,3],[3,9],[4,9]].forEach(([x,y]) => put(x,y,0));
+    // 2. SETOR A — Floresta Norte (NW: x 0..22, y 0..9): Densidade alta de árvores e rochas
+    scatterOrganic(0, 0, 22, 9, 3, 46, 11);
+    scatterOrganic(1, 1, 21, 9, 2, 22, 23);
 
-    // Setor B — acampamento militar abandonado (nordeste).
-    // Perímetro baixo e objetos internos; mantém corredores abertos entre estruturas.
-    [[26,2,3],[27,2,3],[29,2,3],[31,2,3],[33,2,3],[35,3,3],
-     [26,5,2],[28,5,4],[30,5,4],[32,5,2],[35,6,2],
-     [27,8,1],[29,8,1],[32,8,1],[35,9,4],[37,7,2],
-     [25,3,4],[37,3,4],[38,5,2],[34,10,1]].forEach(([x,y,t]) => put(x,y,t));
-    // Abrir o eixo pedonal do acampamento.
-    [[28,3],[29,3],[30,3],[31,3],[32,3],[33,4],[34,5],[31,6],[30,7]].forEach(([x,y]) => put(x,y,0));
+    // 3. SETOR B — Acampamento Militar Abandonado (NE: x 24..39, y 0..10)
+    // Barricadas/Sacos de areia (1), caixotes militares (4) e estruturas (2/3) nas margens
+    [
+      [25, 2, 3], [27, 2, 3], [31, 2, 3], [34, 2, 3], [37, 3, 3],
+      [25, 4, 4], [26, 4, 1], [35, 4, 4], [36, 5, 2],
+      [26, 8, 1], [27, 8, 1], [31, 8, 1], [32, 8, 4], [36, 8, 2],
+      [28, 4, 4], [33, 5, 1], [37, 6, 4]
+    ].forEach(([x, y, t]) => { if (!isRoad(x, y)) put(x, y, t); });
 
-    // Setor C — ravina ocidental: bordas rochosas e corredor sinuoso.
-    scatter(0, 12, 10, 21, 2, 2, 2, 2);
-    [[0,14,3],[1,15,3],[2,16,2],[3,18,2],[5,19,3],[7,20,2],
-     [9,18,2],[10,16,3],[1,20,2],[4,13,2]].forEach(([x,y,t]) => { if (!isRoad(x,y)) put(x,y,t); });
-    // Corredor inferior da ravina fica transitável.
-    [[4,15],[5,15],[6,15],[7,15],[8,15],[5,16],[6,16]].forEach(([x,y]) => put(x,y,0));
+    // 4. SETOR C — Ravina Florestal (W: x 0..10, y 10..21): Rochedos e troncos caídos
+    scatterOrganic(0, 10, 10, 21, 2, 38, 37);
+    scatterOrganic(0, 10, 8, 21, 3, 28, 41);
 
-    // Setor D — clareira central: área aberta com coberturas dispersas e crateras representadas por blocos.
-    for (let y = 10; y <= 20; y++) {
-      for (let x = 12; x <= 27; x++) {
-        if ((x * 7 + y * 5) % 19 === 0 && !isRoad(x,y)) put(x,y,1);
-        if ((x * 3 + y * 11) % 37 === 0 && !isRoad(x,y)) put(x,y,4);
-      }
+    // 5. SETOR D — Clareira Central (Centro: x 12..27, y 11..19)
+    // Zona ampla e aberta para travessia rápida mas perigosa, apenas com destroços pontuais
+    [
+      [14, 12, 1], [18, 11, 2], [23, 12, 1],
+      [15, 18, 1], [21, 18, 2], [25, 17, 1],
+      [19, 14, 1]
+    ].forEach(([x, y, t]) => { if (!isRoad(x, y)) put(x, y, t); });
+
+    // 6. SETOR E — Floresta Sul (S: x 11..28, y 20..29): Rota longa e bem coberta
+    scatterOrganic(11, 20, 28, 29, 3, 44, 53);
+    scatterOrganic(11, 20, 28, 29, 2, 20, 59);
+
+    // 7. SETOR F — Zona de Aterragem Alienígena (SE: x 29..39, y 19..29)
+    [
+      [30, 20, 2], [32, 20, 4], [36, 20, 2], [38, 21, 4],
+      [30, 22, 1], [33, 22, 4], [37, 22, 2],
+      [31, 26, 2], [34, 27, 4], [37, 27, 2], [38, 25, 4]
+    ].forEach(([x, y, t]) => { if (!isRoad(x, y)) put(x, y, t); });
+
+    // 8. INSERÇÃO MILITAR / HELIPORTO (SW: x 1..9, y 23..29)
+    for (let y = 23; y <= 29; y++) {
+      for (let x = 1; x <= 9; x++) put(x, y, 0);
     }
-    [[16,12,2],[19,11,1],[24,12,2],[17,19,1],[23,18,2],[26,16,1],[13,15,4]].forEach(([x,y,t]) => { if (!isRoad(x,y)) put(x,y,t); });
+    // Contentores e caixas a delimitar o heliporto (como na imagem de referência)
+    [
+      [1, 23, 4], [2, 23, 4], [3, 23, 4], [8, 23, 4], [9, 24, 4],
+      [1, 28, 4], [1, 29, 4], [8, 29, 4], [9, 28, 2]
+    ].forEach(([x, y, t]) => put(x, y, t));
 
-    // Setor E — floresta sul: cobertura natural distribuída por toda a faixa inferior.
-    scatter(9, 20, 29, 29, 2, 2, 3, 3);
-    scatter(10, 21, 29, 29, 4, 3, 2, 5);
-    [[12,24],[13,24],[18,26],[19,26],[22,23],[27,27]].forEach(([x,y]) => { if (isRoad(x,y)) put(x,y,0); });
+    // Garantir que todas as rotas principais e posições críticas estão livres
+    road.forEach((key) => {
+      const [x, y] = key.split(",").map(Number);
+      if (inBounds(x, y)) put(x, y, 0);
+    });
 
-    // Setor F — local de aterragem alienígena (sudeste): destroços e perímetro perigoso.
-    // A área central do impacto fica livre para movimento e combate.
-    [[31,20,2],[33,20,4],[35,20,2],[38,21,2],[30,23,1],[33,23,4],
-     [37,24,2],[39,25,2],[31,27,4],[35,28,2],[38,28,4],[29,26,1]].forEach(([x,y,t]) => { if (!isRoad(x,y)) put(x,y,t); });
-    // Corredor para o objetivo e zona de combate junto aos destroços.
-    [[34,22],[35,22],[36,22],[34,23],[35,23],[36,23],[37,23],[34,24],[35,24],[36,24],[37,25]].forEach(([x,y]) => put(x,y,0));
+    // Spawn da equipa, patrulhas inimigas e reféns [SOS] sempre desimpedidos
+    [
+      [4, 26], [5, 26], [4, 27], [6, 27], [7, 26],
+      [13, 6], [29, 6], [7, 17], [20, 15], [24, 25], [36, 24],
+      [18, 14], [27, 23]
+    ].forEach(([x, y]) => put(x, y, 0));
 
-    // Inserção militar no sudoeste: pátio/heliporto desimpedido, com caixas fora da zona de spawn.
-    for (let y = 24; y <= 28; y++) for (let x = 2; x <= 9; x++) put(x,y,0);
-    [[2,23,4],[9,23,4],[2,29,4],[9,29,4],[10,26,2],[10,27,2]].forEach(([x,y,t]) => put(x,y,t));
-
-    // Reaplicar as estradas para garantir que nenhum obstáculo bloqueia as rotas.
-    road.forEach((key) => { const [x,y] = key.split(',').map(Number); if (inBounds(x,y)) put(x,y,0); });
-    // Casas de entrada, patrulhas e resgate permanecem transitáveis.
-    [[4,26],[5,26],[4,27],[6,27],[7,26],[13,6],[29,6],[7,17],[20,15],[24,25],[36,24],[18,14],[27,23]]
-      .forEach(([x,y]) => put(x,y,0));
     return grid;
   }
 
-  // Restantes missões mantêm o desenho tático-base, agora dentro da grelha ampliada.
+  // Restantes missões mantêm o desenho tático-base
   [[8,5,4],[8,6,1],[8,7,2],[8,10,1],[8,13,4],[8,16,1],
    [17,4,2],[17,8,4],[17,12,4],[17,16,2],[5,3,3],[34,25,3]].forEach(([x,y,t]) => { grid[y][x] = t; });
   if (missionIndex >= 2) { grid[12][25] = 3; grid[18][25] = 3; grid[14][18] = 1; }
@@ -2229,38 +2249,37 @@ function drawIsoDiamond(ctx, sx, sy, w, h, fill, stroke, lw = 1.2) {
 function getCellTerrainSurface(battle, gx, gy) {
   const mIdx = battle ? battle.missionIndex : 0;
   if (mIdx === 0) {
-    // Rede de caminhos da Missão 01. Mantém as ligações e a largura já usadas pelo mapa.
+    // Rede de trilhos alinhada com createMissionMap
     const segments = [
-      [5,27,8,22],[8,22,14,17],[14,17,22,15],[22,15,30,11],[30,11,34,7],
-      [14,17,8,13],[8,13,5,8],[22,15,25,22],[25,22,32,25],[32,25,36,24],
-      [8,13,17,9],[17,9,25,8],[25,8,31,5]
+      [6, 26, 9, 22], [9, 22, 6, 17], [6, 17, 6, 10], [6, 10, 13, 6],
+      [13, 6, 23, 6], [23, 6, 29, 6], [9, 12, 16, 10], [16, 10, 25, 9],
+      [25, 9, 30, 8], [9, 22, 16, 24], [16, 24, 24, 24], [24, 24, 31, 24],
+      [31, 24, 35, 24], [33, 9, 34, 16], [34, 16, 35, 22]
     ];
-    const nearSegment = (x1,y1,x2,y2) => {
-      const dx=x2-x1, dy=y2-y1;
-      const len2=dx*dx+dy*dy || 1;
-      const t=Math.max(0,Math.min(1,((gx-x1)*dx+(gy-y1)*dy)/len2));
-      const px=x1+t*dx, py=y1+t*dy;
-      return Math.hypot(gx-px,gy-py) <= 1.15;
+    const nearSegment = (x1, y1, x2, y2) => {
+      const dx = x2 - x1, dy = y2 - y1;
+      const len2 = dx * dx + dy * dy || 1;
+      const t = Math.max(0, Math.min(1, ((gx - x1) * dx + (gy - y1) * dy) / len2));
+      const px = x1 + t * dx, py = y1 + t * dy;
+      return Math.hypot(gx - px, gy - py) <= 1.15;
     };
-    if (segments.some(([x1,y1,x2,y2]) => nearSegment(x1,y1,x2,y2))) return "dirt_path";
+    if (segments.some(([x1, y1, x2, y2]) => nearSegment(x1, y1, x2, y2))) return "dirt_path";
 
-    // Setor B — acampamento abandonado: solo militar compactado.
-    if (gx >= 24 && gy <= 11) return "industrial_yard";
+    // Setor B — Acampamento militar abandonado (NE)
+    if (gx >= 24 && gy <= 10) return "industrial_yard";
 
-    // Setor C — ravina ocidental: afloramentos rochosos e terra exposta.
-    if (gx <= 10 && gy >= 12 && gy <= 21) return "rock_ridge";
+    // Setor C — Ravina ocidental (W)
+    if (gx <= 10 && gy >= 10 && gy <= 21) return "rock_ridge";
 
-    // Setor D — clareira central: solo aberto, com manchas de terra e relva.
-    if (gx >= 11 && gx <= 29 && gy >= 10 && gy <= 20) return "tactical_earth";
+    // Setor D — Clareira central (terra exposta e crateras)
+    if (gx >= 12 && gx <= 27 && gy >= 11 && gy <= 19) return "tactical_earth";
 
-    // Setor F — local de impacto: terra escura e perturbada.
-    if (gx >= 30 && gy >= 20) return "tactical_earth";
+    // Setor F — Local de impacto alienígena (SE)
+    if (gx >= 29 && gy >= 19) return "tactical_earth";
 
-    // Ponto de inserção militar no sudoeste: terreno batido, sem criar uma estrada larga.
-    if (gx >= 2 && gx <= 9 && gy >= 24 && gy <= 28) return "tactical_earth";
+    // Inserção militar / Heliporto (SW)
+    if (gx >= 1 && gx <= 9 && gy >= 23 && gy <= 29) return "industrial_yard";
 
-    // Setores A e E — chão florestal. A variação fina é aplicada na categoria do tile.
-    if ((gx <= 18 && gy <= 11) || (gx >= 9 && gx <= 29 && gy >= 21)) return "forest_ground";
     return "forest_ground";
   }
 
@@ -2574,38 +2593,31 @@ function getBaseZoneCategory(battle, gx, gy, surfaceType) {
 
   const mIdx = battle ? battle.missionIndex : 0;
   if (mIdx === 0) {
-    // Ruído em blocos pequenos: cria manchas naturais e evita alternância tile-a-tile.
     const coarse = cellHash(Math.floor(gx / 3), Math.floor(gy / 3), 917) % 100;
     const detail = cellHash(gx, gy, 919) % 100;
     const patch = coarse * 0.72 + detail * 0.28;
 
-    // Setor C — a ravina é maioritariamente rochosa, com bolsas de terra e vegetação.
+    // Setor C — Ravina rochosa
     if (s === "rock_ridge") {
-      if (patch < 66) return "ravine";
-      return patch < 84 ? "mud" : "grass";
+      if (patch < 68) return "ravine";
+      return patch < 86 ? "mud" : "grass";
     }
 
-    // Setor F — solo queimado/perturbado em redor do local de aterragem.
-    if (gx >= 30 && gy >= 20) return patch < 82 ? "mud" : "grass";
+    // Setor F — Solo queimado/crateras na zona de queda alienígena (SE)
+    if (gx >= 29 && gy >= 19) return patch < 86 ? "mud" : "grass";
 
-    // Setor B — chão compactado do acampamento militar abandonado.
-    if (s === "industrial_yard") return patch < 76 ? "mud" : "grass";
+    // Setor B e Heliporto SW — Solo compactado militar
+    if (s === "industrial_yard") return patch < 78 ? "mud" : "grass";
 
-    // Setor D — clareira predominantemente relvada, com manchas de terra exposta.
-    if (gx >= 11 && gx <= 29 && gy >= 10 && gy <= 20) {
-      return patch < 24 ? "mud" : "grass";
-    }
-
-    // Setores A e E — floresta húmida com manchas orgânicas de lama.
-    if ((gx <= 18 && gy <= 11) || (gx >= 9 && gx <= 29 && gy >= 21)) {
-      return patch < 59 ? "mud" : "grass";
-    }
-
-    // Inserção militar e áreas de transição.
-    if (gx >= 2 && gx <= 9 && gy >= 24 && gy <= 28) {
+    // Setor D — Clareira Central: maioritariamente terra batida/lama no núcleo com relva nas bordas
+    if (gx >= 12 && gx <= 27 && gy >= 11 && gy <= 19) {
+      const distCenter = Math.hypot((gx - 19.5) / 7.5, (gy - 15) / 4.2);
+      if (distCenter < 0.78) return patch < 76 ? "mud" : "grass";
       return patch < 42 ? "mud" : "grass";
     }
-    return patch < 48 ? "mud" : "grass";
+
+    // Setores A e E — Floresta Norte e Sul: predominância de vegetação/relva com clareiras de terra
+    return patch < 28 ? "mud" : "grass";
   }
 
   return (gx + gy) % 5 === 0 ? "mud" : "grass";
