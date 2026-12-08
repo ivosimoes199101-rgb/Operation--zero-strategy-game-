@@ -2229,7 +2229,7 @@ function drawIsoDiamond(ctx, sx, sy, w, h, fill, stroke, lw = 1.2) {
 function getCellTerrainSurface(battle, gx, gy) {
   const mIdx = battle ? battle.missionIndex : 0;
   if (mIdx === 0) {
-    // Caminhos com largura controlada; a distância ao segmento evita grandes retângulos de terra.
+    // Rede de caminhos da Missão 01. Mantém as ligações e a largura já usadas pelo mapa.
     const segments = [
       [5,27,8,22],[8,22,14,17],[14,17,22,15],[22,15,30,11],[30,11,34,7],
       [14,17,8,13],[8,13,5,8],[22,15,25,22],[25,22,32,25],[32,25,36,24],
@@ -2243,12 +2243,27 @@ function getCellTerrainSurface(battle, gx, gy) {
       return Math.hypot(gx-px,gy-py) <= 1.15;
     };
     if (segments.some(([x1,y1,x2,y2]) => nearSegment(x1,y1,x2,y2))) return "dirt_path";
-    if (gx >= 25 && gy <= 11) return "concrete_sidewalk";
+
+    // Setor B — acampamento abandonado: solo militar compactado.
+    if (gx >= 24 && gy <= 11) return "industrial_yard";
+
+    // Setor C — ravina ocidental: afloramentos rochosos e terra exposta.
     if (gx <= 10 && gy >= 12 && gy <= 21) return "rock_ridge";
+
+    // Setor D — clareira central: solo aberto, com manchas de terra e relva.
+    if (gx >= 11 && gx <= 29 && gy >= 10 && gy <= 20) return "tactical_earth";
+
+    // Setor F — local de impacto: terra escura e perturbada.
     if (gx >= 30 && gy >= 20) return "tactical_earth";
-    if (gx >= 12 && gx <= 27 && gy >= 10 && gy <= 20) return "dirt_road";
+
+    // Ponto de inserção militar no sudoeste: terreno batido, sem criar uma estrada larga.
+    if (gx >= 2 && gx <= 9 && gy >= 24 && gy <= 28) return "tactical_earth";
+
+    // Setores A e E — chão florestal. A variação fina é aplicada na categoria do tile.
+    if ((gx <= 18 && gy <= 11) || (gx >= 9 && gx <= 29 && gy >= 21)) return "forest_ground";
     return "forest_ground";
   }
+
   if (gy === 5 || gy === 6) return "asphalt_road";
   if (gy === 4 || gy === 7) return "concrete_sidewalk";
   if ((gx === 4 || gx === 8) && gy >= 1 && gy <= 10) return "asphalt_road";
@@ -2552,18 +2567,47 @@ function cellHash(gx, gy, seed = 1) {
 }
 
 function getBaseZoneCategory(battle, gx, gy, surfaceType) {
+  if (gx < 0 || gx >= GRID_W || gy < 0 || gy >= GRID_H) return "grass";
+
   const s = surfaceType || getCellTerrainSurface(battle, gx, gy);
   if (s === "dirt_path" || s === "dirt_road" || s === "asphalt_road") return "path";
-  if (s === "rock_ridge") return "ravine";
 
   const mIdx = battle ? battle.missionIndex : 0;
   if (mIdx === 0) {
-    // Floresta Norte (noroeste), Floresta Sul (centro-sul) e Zona de Impacto (sudeste) -> solo de lama/floresta
-    if ((gx <= 17 && gy <= 11) || (gx >= 9 && gx <= 29 && gy >= 21) || (gx >= 30 && gy >= 20)) {
-      return "mud";
+    // Ruído em blocos pequenos: cria manchas naturais e evita alternância tile-a-tile.
+    const coarse = cellHash(Math.floor(gx / 3), Math.floor(gy / 3), 917) % 100;
+    const detail = cellHash(gx, gy, 919) % 100;
+    const patch = coarse * 0.72 + detail * 0.28;
+
+    // Setor C — a ravina é maioritariamente rochosa, com bolsas de terra e vegetação.
+    if (s === "rock_ridge") {
+      if (patch < 66) return "ravine";
+      return patch < 84 ? "mud" : "grass";
     }
-    return "grass";
+
+    // Setor F — solo queimado/perturbado em redor do local de aterragem.
+    if (gx >= 30 && gy >= 20) return patch < 82 ? "mud" : "grass";
+
+    // Setor B — chão compactado do acampamento militar abandonado.
+    if (s === "industrial_yard") return patch < 76 ? "mud" : "grass";
+
+    // Setor D — clareira predominantemente relvada, com manchas de terra exposta.
+    if (gx >= 11 && gx <= 29 && gy >= 10 && gy <= 20) {
+      return patch < 24 ? "mud" : "grass";
+    }
+
+    // Setores A e E — floresta húmida com manchas orgânicas de lama.
+    if ((gx <= 18 && gy <= 11) || (gx >= 9 && gx <= 29 && gy >= 21)) {
+      return patch < 59 ? "mud" : "grass";
+    }
+
+    // Inserção militar e áreas de transição.
+    if (gx >= 2 && gx <= 9 && gy >= 24 && gy <= 28) {
+      return patch < 42 ? "mud" : "grass";
+    }
+    return patch < 48 ? "mud" : "grass";
   }
+
   return (gx + gy) % 5 === 0 ? "mud" : "grass";
 }
 
