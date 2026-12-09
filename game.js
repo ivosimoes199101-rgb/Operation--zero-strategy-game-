@@ -2411,13 +2411,8 @@ function drawContinuousTerrainBackdrop(ctx, battle, m) {
 }
 
 // ===========================================================================
-// MÓDULO DE TILES HD 2.5D & PROPS (OPERATION_ZERO_tileset_level01_v6_HD_ThinRim)
+// MÓDULO DE TILES HD 2.5D & PROPS (COMPATÍVEL v6_HD_ThinRim + v5_HD PROPS)
 // ===========================================================================
-// Estrutura suportada em assets/tiles/ (v6_HD_ThinRim):
-// - 01_terreno_base/terrain_01_relva_A.png .. terrain_08_margem_relva_agua.png (256x144, rebordo fino 16px)
-// - 02_props_coberturas/prop_01_rocha_cobertura_baixa.png .. prop_08_destrocos_nave.png (320x320, âncora 160,240)
-// - 03_transicoes_detalhadas/trans_01..12,16 (256x144) e trans_13..15 falésias/rampa (256x168, parede 40px)
-// - 04_folha1_master/f1_01..12,16 (256x144) e f1_13..15 falésias/rampa (256x168)
 const TILE_BASE_DIR = "assets/tiles/";
 const PROP_BASE_DIR = "assets/tiles/";
 
@@ -2427,20 +2422,14 @@ const TILE_ASSETS = {
     `${TILE_BASE_DIR}01_terreno_base/terrain_02_relva_B.png`
   ],
   mud: [
-    `${TILE_BASE_DIR}01_terreno_base/terrain_03_terra_batida.png`,
-    `${TILE_BASE_DIR}04_folha1_master/f1_03_terra_batida.png`
-  ],
-  path: [
-    `${TILE_BASE_DIR}04_folha1_master/f1_03_terra_batida.png`,
     `${TILE_BASE_DIR}01_terreno_base/terrain_03_terra_batida.png`
   ],
   ravine: [
-    `${TILE_BASE_DIR}01_terreno_base/terrain_04_rocha_pedregosa.png`,
-    `${TILE_BASE_DIR}04_folha1_master/f1_04_chao_rochoso.png`
+    `${TILE_BASE_DIR}01_terreno_base/terrain_04_rocha_pedregosa.png`
   ],
-  water: [
-    `${TILE_BASE_DIR}01_terreno_base/terrain_07_agua_riacho.png`,
-    `${TILE_BASE_DIR}04_folha1_master/f1_09_agua_profunda.png`
+  scorched: [
+    `${TILE_BASE_DIR}01_terreno_base/terrain_07_solo_chamuscado.png`,
+    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_07_solo_impacto_chamuscado.png`
   ],
   transGrassMud: [
     `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_01_borda_relva_terra_NW.png`,
@@ -2448,35 +2437,21 @@ const TILE_ASSETS = {
     `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_03_borda_relva_terra_SE.png`,
     `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_04_borda_relva_terra_SW.png`,
     `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_05_canto_relva_terra_1.png`,
-    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_06_canto_relva_terra_2.png`,
-    `${TILE_BASE_DIR}01_terreno_base/terrain_05_transicao_relva_terra_1.png`,
-    `${TILE_BASE_DIR}01_terreno_base/terrain_06_transicao_relva_terra_2.png`
+    `${TILE_BASE_DIR}01_terreno_base/terrain_05_transicao_relva_terra_1.png`
   ],
-  transPath: [
-    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_07_curva_trilho_1.png`,
-    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_08_cruzamento_trilho.png`
-  ],
-  transWater: [
-    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_09_margem_agua_NW.png`,
-    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_10_margem_agua_NE.png`,
-    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_11_margem_agua_SE.png`,
-    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_12_margem_agua_SW.png`,
-    `${TILE_BASE_DIR}01_terreno_base/terrain_08_margem_relva_agua.png`
+  transGrassRock: [
+    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_06_canto_relva_rocha_1.png`,
+    `${TILE_BASE_DIR}01_terreno_base/terrain_06_transicao_relva_rocha_1.png`
   ],
   elevated: [
     `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_13_falesia_SE.png`,
     `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_14_falesia_SW.png`,
     `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_15_rampa_subida.png`,
-    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_16_patamar_rochoso.png`,
-    `${TILE_BASE_DIR}04_folha1_master/f1_13_falesia_1.png`,
-    `${TILE_BASE_DIR}04_folha1_master/f1_14_falesia_2.png`,
-    `${TILE_BASE_DIR}04_folha1_master/f1_15_rampa_terra.png`,
-    `${TILE_BASE_DIR}04_folha1_master/f1_16_patamar_pedra.png`
+    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_16_patamar_rochoso.png`
   ]
 };
 
-// Todos os props v6_HD_ThinRim estão padronizados em 320x320 com o centro do losango 256x128 em (160, 240)
-// Logo scaleW = 320 / 256 = 1.25 e anchorY = 240 / 320 = 0.75
+// Props de cobertura (02_props_coberturas/prop_01..08, 320x320, âncora 160,240)
 const PROP_ASSETS = {
   rockLow:  { src: `${PROP_BASE_DIR}02_props_coberturas/prop_01_rocha_cobertura_baixa.png`, scaleW: 1.25, anchorY: 0.75, allowMirror: true },
   log:      { src: `${PROP_BASE_DIR}02_props_coberturas/prop_02_tronco_caido.png`,          scaleW: 1.25, anchorY: 0.75, allowMirror: true },
@@ -2506,26 +2481,29 @@ function scheduleGroundTileRedraw() {
   });
 }
 
-function tryLoadAssetWithFallbacks(primaryPath) {
-  if (groundTileAssets.images[primaryPath]) return;
-  const parts = primaryPath.split("/");
+function buildCandidatesForPath(pathStr) {
+  const parts = pathStr.split("/");
   const fileName = parts.pop();
   const subFolder = parts.length > 0 ? parts[parts.length - 1] : "";
-
-  const rawCandidates = [
-    primaryPath,
+  const raw = [
+    pathStr,
     `assets/${subFolder}/${fileName}`,
     `assets/tiles/${fileName}`,
     `assets/props/${fileName}`,
     `${subFolder}/${fileName}`,
     fileName
   ];
-
-  const candidates = [];
-  Array.from(new Set(rawCandidates)).forEach((c) => {
-    candidates.push(c);
-    if (c.endsWith(".png")) candidates.push(c.replace(/\.png$/, ".PNG"));
+  const out = [];
+  Array.from(new Set(raw)).forEach((c) => {
+    out.push(c);
+    if (c.endsWith(".png")) out.push(c.replace(/\.png$/, ".PNG"));
   });
+  return out;
+}
+
+function tryLoadAssetWithFallbacks(primaryPath) {
+  if (groundTileAssets.images[primaryPath]) return;
+  const candidates = buildCandidatesForPath(primaryPath);
 
   let attempt = 0;
   const img = new Image();
@@ -2557,12 +2535,11 @@ function tryLoadAssetWithFallbacks(primaryPath) {
 }
 
 function initGroundTileAssets() {
-  const allAssetPaths = Array.from(new Set([
-    ...Object.values(TILE_ASSETS).flat(),
-    ...Object.values(PROP_ASSETS).map((p) => p.src)
-  ]));
-  allAssetPaths.forEach((srcPath) => {
+  Object.values(TILE_ASSETS).flat().forEach((srcPath) => {
     tryLoadAssetWithFallbacks(srcPath);
+  });
+  Object.values(PROP_ASSETS).forEach((propSpec) => {
+    tryLoadAssetWithFallbacks(propSpec.src);
   });
 }
 
@@ -2596,8 +2573,12 @@ function getBaseZoneCategory(battle, gx, gy, surfaceType) {
       return patch < 86 ? "mud" : "grass";
     }
 
-    // Setor F — Zona de impacto alienígena (SE)
-    if (gx >= 29 && gy >= 19) return patch < 86 ? "mud" : "grass";
+    // Setor F — Zona de impacto alienígena (SE) com solo chamuscado no epicentro
+    if (gx >= 29 && gy >= 19) {
+      const distImpact = Math.hypot(gx - 35, gy - 24);
+      if (distImpact <= 3.6 && patch < 75) return "scorched";
+      return patch < 86 ? "mud" : "grass";
+    }
 
     // Setor B e Heliporto SW — Solo compactado militar
     if (s === "industrial_yard") return patch < 78 ? "mud" : "grass";
@@ -2616,84 +2597,125 @@ function getBaseZoneCategory(battle, gx, gy, surfaceType) {
   return (gx + gy) % 5 === 0 ? "mud" : "grass";
 }
 
-function isPathTileAt(battle, gx, gy) {
-  if (gx < 0 || gx >= GRID_W || gy < 0 || gy >= GRID_H) return false;
-  return getBaseZoneCategory(battle, gx, gy) === "path";
-}
-
-function resolveGroundTilePath(battle, gx, gy, surfaceType) {
+function resolveGroundTileCandidates(battle, gx, gy, surfaceType) {
   const h = cellHash(gx, gy, 31);
   const zone = getBaseZoneCategory(battle, gx, gy, surfaceType);
   const elev = getTileElevation(battle, gx, gy);
 
+  const grassBase = (h & 1) === 0
+    ? `${TILE_BASE_DIR}01_terreno_base/terrain_01_relva_A.png`
+    : `${TILE_BASE_DIR}01_terreno_base/terrain_02_relva_B.png`;
+  const grassAlt = (h & 1) === 0
+    ? `${TILE_BASE_DIR}01_terreno_base/terrain_02_relva_B.png`
+    : `${TILE_BASE_DIR}01_terreno_base/terrain_01_relva_A.png`;
+  const mudBase = `${TILE_BASE_DIR}01_terreno_base/terrain_03_terra_batida.png`;
+  const rockBase = `${TILE_BASE_DIR}01_terreno_base/terrain_04_rocha_pedregosa.png`;
+  const scorchedBase = `${TILE_BASE_DIR}01_terreno_base/terrain_07_solo_chamuscado.png`;
+  const scorchedAlt = `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_07_solo_impacto_chamuscado.png`;
+  const transMudBase = `${TILE_BASE_DIR}01_terreno_base/terrain_05_transicao_relva_terra_1.png`;
+  const transRockBase = `${TILE_BASE_DIR}01_terreno_base/terrain_06_transicao_relva_rocha_1.png`;
+
   // 1. Patamares elevados / Falésias
   if (elev >= 2) {
-    return `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_16_patamar_rochoso.png`;
+    return [
+      `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_16_patamar_rochoso.png`,
+      rockBase,
+      grassBase
+    ];
   }
   if (elev === 1) {
     const lowerRight = gy + 1 < GRID_H && getTileElevation(battle, gx, gy + 1) === 0;
     const lowerLeft = gx + 1 < GRID_W && getTileElevation(battle, gx + 1, gy) === 0;
-    if (lowerRight) return `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_13_falesia_SE.png`;
-    if (lowerLeft) return `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_14_falesia_SW.png`;
+    if (lowerRight) {
+      return [
+        `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_13_falesia_SE.png`,
+        rockBase,
+        grassBase
+      ];
+    }
+    if (lowerLeft) {
+      return [
+        `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_14_falesia_SW.png`,
+        rockBase,
+        grassBase
+      ];
+    }
   }
 
-  // 2. Trilhos e caminhos com curvas e cruzamentos
+  // 2. Trilhos e caminhos (usa terrain_03_terra_batida.png de 01_terreno_base)
   if (zone === "path") {
-    const n = isPathTileAt(battle, gx, gy - 1);
-    const s = isPathTileAt(battle, gx, gy + 1);
-    const w = isPathTileAt(battle, gx - 1, gy);
-    const e = isPathTileAt(battle, gx + 1, gy);
-    const count = (n ? 1 : 0) + (s ? 1 : 0) + (w ? 1 : 0) + (e ? 1 : 0);
-
-    if (count >= 3) {
-      return `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_08_cruzamento_trilho.png`;
-    }
-    if (count === 2 && !((n && s) || (w && e))) {
-      return `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_07_curva_trilho_1.png`;
-    }
-    return `${TILE_BASE_DIR}04_folha1_master/f1_03_terra_batida.png`;
+    return [mudBase, rockBase];
   }
 
-  // 3. Ravina rochosa (Setor C)
+  // 3. Zona de impacto chamuscada (Setor F)
+  if (zone === "scorched") {
+    return (h & 1) === 0 ? [scorchedBase, scorchedAlt, mudBase] : [scorchedAlt, scorchedBase, mudBase];
+  }
+
+  // 4. Ravina rochosa (Setor C)
   if (zone === "ravine") {
-    return (h & 1) === 0
-      ? `${TILE_BASE_DIR}01_terreno_base/terrain_04_rocha_pedregosa.png`
-      : `${TILE_BASE_DIR}04_folha1_master/f1_04_chao_rochoso.png`;
+    return [rockBase, mudBase];
   }
 
-  // 4. Transições direcionais entre relva e terra batida (NW, NE, SE, SW e cantos)
-  const isMudAt = (nx, ny) => {
-    if (nx < 0 || nx >= GRID_W || ny < 0 || ny >= GRID_H) return false;
-    return getBaseZoneCategory(battle, nx, ny) === "mud";
+  // 5. Transições direcionais entre relva e terra/rocha (usa apenas ficheiros reais v6)
+  const getCat = (nx, ny) => {
+    if (nx < 0 || nx >= GRID_W || ny < 0 || ny >= GRID_H) return "grass";
+    return getBaseZoneCategory(battle, nx, ny);
   };
 
   if (zone === "grass") {
-    const mudNW = isMudAt(gx, gy - 1);
-    const mudNE = isMudAt(gx + 1, gy);
-    const mudSE = isMudAt(gx, gy + 1);
-    const mudSW = isMudAt(gx - 1, gy);
+    const cNW = getCat(gx, gy - 1);
+    const cNE = getCat(gx + 1, gy);
+    const cSE = getCat(gx, gy + 1);
+    const cSW = getCat(gx - 1, gy);
+
+    const isRockAdj = [cNW, cNE, cSE, cSW].includes("ravine");
+    if (isRockAdj) {
+      return [
+        `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_06_canto_relva_rocha_1.png`,
+        transRockBase,
+        grassBase
+      ];
+    }
+
+    const mudNW = cNW === "mud" || cNW === "path" || cNW === "scorched";
+    const mudNE = cNE === "mud" || cNE === "path" || cNE === "scorched";
+    const mudSE = cSE === "mud" || cSE === "path" || cSE === "scorched";
+    const mudSW = cSW === "mud" || cSW === "path" || cSW === "scorched";
     const mudCount = (mudNW ? 1 : 0) + (mudNE ? 1 : 0) + (mudSE ? 1 : 0) + (mudSW ? 1 : 0);
 
     if (mudCount >= 2) {
-      return (h & 1) === 0
-        ? `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_05_canto_relva_terra_1.png`
-        : `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_06_canto_relva_terra_2.png`;
+      return [
+        `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_05_canto_relva_terra_1.png`,
+        transMudBase,
+        grassBase
+      ];
     }
-    if (mudNW) return `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_01_borda_relva_terra_NW.png`;
-    if (mudNE) return `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_02_borda_relva_terra_NE.png`;
-    if (mudSE) return `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_03_borda_relva_terra_SE.png`;
-    if (mudSW) return `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_04_borda_relva_terra_SW.png`;
+    if (mudNW) return [`${TILE_BASE_DIR}03_transicoes_detalhadas/trans_01_borda_relva_terra_NW.png`, transMudBase, grassBase];
+    if (mudNE) return [`${TILE_BASE_DIR}03_transicoes_detalhadas/trans_02_borda_relva_terra_NE.png`, transMudBase, grassBase];
+    if (mudSE) return [`${TILE_BASE_DIR}03_transicoes_detalhadas/trans_03_borda_relva_terra_SE.png`, transMudBase, grassBase];
+    if (mudSW) return [`${TILE_BASE_DIR}03_transicoes_detalhadas/trans_04_borda_relva_terra_SW.png`, transMudBase, grassBase];
 
-    return (h & 1) === 0
-      ? `${TILE_BASE_DIR}01_terreno_base/terrain_01_relva_A.png`
-      : `${TILE_BASE_DIR}01_terreno_base/terrain_02_relva_B.png`;
+    return [grassBase, grassAlt];
   }
 
-  // 5. Terra batida base
-  return `${TILE_BASE_DIR}01_terreno_base/terrain_03_terra_batida.png`;
+  // 6. Terra batida base
+  return [mudBase, rockBase];
 }
 
-function drawClippedGroundTile(ctx, sx, sy, w, h, fallbackColor, tilePath, gx = 0, gy = 0) {
+function pickFirstReadyTilePath(candidates) {
+  if (!Array.isArray(candidates)) return candidates || null;
+  for (const p of candidates) {
+    const img = groundTileAssets.images[p];
+    if (groundTileAssets.loaded[p] && img && img.complete && img.naturalWidth > 0) {
+      return p;
+    }
+  }
+  return candidates[0] || null;
+}
+
+function drawClippedGroundTile(ctx, sx, sy, w, h, fallbackColor, tileCandidates, gx = 0, gy = 0, isPathOverlay = false) {
+  const tilePath = pickFirstReadyTilePath(tileCandidates);
   const img = tilePath ? groundTileAssets.images[tilePath] : null;
   const isReady = Boolean(tilePath && groundTileAssets.loaded[tilePath] && img && img.complete && img.naturalWidth > 0);
 
@@ -2707,11 +2729,6 @@ function drawClippedGroundTile(ctx, sx, sy, w, h, fallbackColor, tilePath, gx = 
   const isDirectionalTrans = tilePath.includes("trans_") || tilePath.includes("transicao_") || tilePath.includes("falesia") || tilePath.includes("rampa");
   const mirrorX = !isDirectionalTrans && ((cellHash(gx, gy, 79) & 1) === 1);
 
-  // Tiles v6_HD_ThinRim:
-  // - Terreno e transições planas: 256x144 (losango topo 256x128 + rebordo fino 3D de 16px)
-  // - Falésias e rampas: 256x168 (losango topo 256x128 + parede escarpada de 40px)
-  // Desenhamos a altura completa proporcional (srcH / srcW) a partir do vértice superior do losango
-  // para preservar tanto o rebordo fino de 16px como as falésias de 40px com canal alfa transparente.
   const srcW = img.naturalWidth;
   const srcH = img.naturalHeight;
   const drawFullH = drawW * (srcH / Math.max(1, srcW));
@@ -2726,6 +2743,10 @@ function drawClippedGroundTile(ctx, sx, sy, w, h, fallbackColor, tilePath, gx = 
     ctx.drawImage(img, 0, 0, srcW, srcH, sx - drawW * 0.5, topY, drawW, drawFullH);
   }
   ctx.restore();
+
+  if (isPathOverlay) {
+    drawIsoDiamond(ctx, sx, sy, w * 0.94, h * 0.94, "rgba(24, 17, 11, 0.24)", null, 0);
+  }
   return true;
 }
 
@@ -2735,13 +2756,12 @@ function drawIsoTerrainColumn(ctx, sx, sy, w, h, elev, surfaceType, gx, gy, canM
   const stepPx = Math.max(2, Math.round(h * 0.48));
   const hash = ((gx * 73 + gy * 37 + (gx ^ gy) * 13) % 29);
 
-  // Mostrar apenas as faces expostas: tiles vizinhos à mesma altura
-  // partilham a plataforma e não devem criar uma parede em forma de escada.
-  const tilePath = resolveGroundTilePath(state.battle, gx, gy, surfaceType);
-  const tileImg = tilePath ? groundTileAssets.images[tilePath] : null;
+  const tileCandidates = resolveGroundTileCandidates(state.battle, gx, gy, surfaceType);
+  const resolvedPath = pickFirstReadyTilePath(tileCandidates);
+  const tileImg = resolvedPath ? groundTileAssets.images[resolvedPath] : null;
   const isCliffSpriteReady = Boolean(
-    tilePath && (tilePath.includes("falesia") || tilePath.includes("rampa")) &&
-    groundTileAssets.loaded[tilePath] && tileImg && tileImg.complete && tileImg.naturalWidth > 0
+    resolvedPath && (resolvedPath.includes("falesia") || resolvedPath.includes("rampa")) &&
+    groundTileAssets.loaded[resolvedPath] && tileImg && tileImg.complete && tileImg.naturalWidth > 0
   );
 
   if (elev > 0 && !isCliffSpriteReady) {
@@ -2773,7 +2793,6 @@ function drawIsoTerrainColumn(ctx, sx, sy, w, h, elev, surfaceType, gx, gy, canM
     }
   }
 
-  // Paleta de materiais militares coerentes com variação natural (fallback se imagem ainda não carregou)
   const palette = {
     forest_ground: ["#243827", "#29402c", "#213324"],
     dirt_road: ["#4b3c2b", "#534330", "#443627"],
@@ -2786,8 +2805,9 @@ function drawIsoTerrainColumn(ctx, sx, sy, w, h, elev, surfaceType, gx, gy, canM
   };
   const pair = palette[surfaceType] || palette.tactical_earth;
   const baseFill = pair[hash % pair.length];
+  const isPathOverlay = surfaceType === "dirt_path" || surfaceType === "dirt_road";
 
-  const drewSpriteTile = drawClippedGroundTile(ctx, sx, sy, w, h, baseFill, tilePath, gx, gy);
+  const drewSpriteTile = drawClippedGroundTile(ctx, sx, sy, w, h, baseFill, tileCandidates, gx, gy, isPathOverlay);
 
   if (!drewSpriteTile) {
     if (surfaceType === "asphalt_road") {
