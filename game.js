@@ -2411,81 +2411,81 @@ function drawContinuousTerrainBackdrop(ctx, battle, m) {
 }
 
 // ===========================================================================
-// MÓDULO DE TILES 3D & PROPS DA FASE 1 (operation_zero_fase1_completo.zip)
+// MÓDULO DE TILES HD 2.5D & PROPS (OPERATION_ZERO_tileset_level01_v6_HD_ThinRim)
 // ===========================================================================
-// Ficheiros incluídos no pacote da Fase 1:
-// - assets/tiles/tile_grass.png
-// - assets/tiles/tile_mud.png
-// - assets/tiles/tile_path.png
-// - assets/tiles/tile_ravine.png
-// - assets/tiles/tile_trans_grass_mud_edge.png
-// - assets/tiles/tile_trans_grass_path_bend.png
-// - assets/tiles/tile_trans_grass_path_corner.png
-// - assets/tiles/tile_trans_grass_path_cross.png
-// - assets/tiles/tile_trans_mud_crater.png
-// - assets/tiles/tile_trans_mud_ravine_edge.png
-// - assets/props/prop_crates.png
-// - assets/props/prop_log.png
-// - assets/props/prop_pine.png
-// - assets/props/prop_rock.png
+// Estrutura suportada em assets/tiles/ (v6_HD_ThinRim):
+// - 01_terreno_base/terrain_01_relva_A.png .. terrain_08_margem_relva_agua.png (256x144, rebordo fino 16px)
+// - 02_props_coberturas/prop_01_rocha_cobertura_baixa.png .. prop_08_destrocos_nave.png (320x320, âncora 160,240)
+// - 03_transicoes_detalhadas/trans_01..12,16 (256x144) e trans_13..15 falésias/rampa (256x168, parede 40px)
+// - 04_folha1_master/f1_01..12,16 (256x144) e f1_13..15 falésias/rampa (256x168)
 const TILE_BASE_DIR = "assets/tiles/";
-const PROP_BASE_DIR = "assets/props/";
+const PROP_BASE_DIR = "assets/tiles/";
 
 const TILE_ASSETS = {
   grass: [
-    `${TILE_BASE_DIR}tile_grass.png`
-  ],
-  forestFloor: [
-    `${TILE_BASE_DIR}tile_mud.png`,
-    `${TILE_BASE_DIR}tile_trans_grass_mud_edge.png`
+    `${TILE_BASE_DIR}01_terreno_base/terrain_01_relva_A.png`,
+    `${TILE_BASE_DIR}01_terreno_base/terrain_02_relva_B.png`
   ],
   mud: [
-    `${TILE_BASE_DIR}tile_mud.png`
+    `${TILE_BASE_DIR}01_terreno_base/terrain_03_terra_batida.png`,
+    `${TILE_BASE_DIR}04_folha1_master/f1_03_terra_batida.png`
   ],
   path: [
-    `${TILE_BASE_DIR}tile_path.png`
+    `${TILE_BASE_DIR}04_folha1_master/f1_03_terra_batida.png`,
+    `${TILE_BASE_DIR}01_terreno_base/terrain_03_terra_batida.png`
   ],
   ravine: [
-    `${TILE_BASE_DIR}tile_ravine.png`
+    `${TILE_BASE_DIR}01_terreno_base/terrain_04_rocha_pedregosa.png`,
+    `${TILE_BASE_DIR}04_folha1_master/f1_04_chao_rochoso.png`
+  ],
+  water: [
+    `${TILE_BASE_DIR}01_terreno_base/terrain_07_agua_riacho.png`,
+    `${TILE_BASE_DIR}04_folha1_master/f1_09_agua_profunda.png`
   ],
   transGrassMud: [
-    `${TILE_BASE_DIR}tile_trans_grass_mud_edge.png`
+    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_01_borda_relva_terra_NW.png`,
+    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_02_borda_relva_terra_NE.png`,
+    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_03_borda_relva_terra_SE.png`,
+    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_04_borda_relva_terra_SW.png`,
+    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_05_canto_relva_terra_1.png`,
+    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_06_canto_relva_terra_2.png`,
+    `${TILE_BASE_DIR}01_terreno_base/terrain_05_transicao_relva_terra_1.png`,
+    `${TILE_BASE_DIR}01_terreno_base/terrain_06_transicao_relva_terra_2.png`
   ],
-  transPathBend: [
-    `${TILE_BASE_DIR}tile_trans_grass_path_bend.png`
+  transPath: [
+    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_07_curva_trilho_1.png`,
+    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_08_cruzamento_trilho.png`
   ],
-  transPathCorner: [
-    `${TILE_BASE_DIR}tile_trans_grass_path_corner.png`
+  transWater: [
+    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_09_margem_agua_NW.png`,
+    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_10_margem_agua_NE.png`,
+    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_11_margem_agua_SE.png`,
+    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_12_margem_agua_SW.png`,
+    `${TILE_BASE_DIR}01_terreno_base/terrain_08_margem_relva_agua.png`
   ],
-  transPathCross: [
-    `${TILE_BASE_DIR}tile_trans_grass_path_cross.png`
-  ],
-  crater: [
-    `${TILE_BASE_DIR}tile_trans_mud_crater.png`
-  ],
-  transMudRavine: [
-    `${TILE_BASE_DIR}tile_trans_mud_ravine_edge.png`
+  elevated: [
+    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_13_falesia_SE.png`,
+    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_14_falesia_SW.png`,
+    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_15_rampa_subida.png`,
+    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_16_patamar_rochoso.png`,
+    `${TILE_BASE_DIR}04_folha1_master/f1_13_falesia_1.png`,
+    `${TILE_BASE_DIR}04_folha1_master/f1_14_falesia_2.png`,
+    `${TILE_BASE_DIR}04_folha1_master/f1_15_rampa_terra.png`,
+    `${TILE_BASE_DIR}04_folha1_master/f1_16_patamar_pedra.png`
   ]
 };
 
-const ALL_FASE1_TILES = [
-  "tile_grass.png",
-  "tile_mud.png",
-  "tile_path.png",
-  "tile_ravine.png",
-  "tile_trans_grass_mud_edge.png",
-  "tile_trans_grass_path_bend.png",
-  "tile_trans_grass_path_corner.png",
-  "tile_trans_grass_path_cross.png",
-  "tile_trans_mud_crater.png",
-  "tile_trans_mud_ravine_edge.png"
-];
-
+// Todos os props v6_HD_ThinRim estão padronizados em 320x320 com o centro do losango 256x128 em (160, 240)
+// Logo scaleW = 320 / 256 = 1.25 e anchorY = 240 / 320 = 0.75
 const PROP_ASSETS = {
-  pine:   { src: `${PROP_BASE_DIR}prop_pine.png`,   scaleW: 1.06, anchorY: 0.88, allowMirror: true },
-  rock:   { src: `${PROP_BASE_DIR}prop_rock.png`,   scaleW: 1.00, anchorY: 0.72, allowMirror: true },
-  log:    { src: `${PROP_BASE_DIR}prop_log.png`,    scaleW: 1.02, anchorY: 0.72, allowMirror: true },
-  crates: { src: `${PROP_BASE_DIR}prop_crates.png`, scaleW: 1.00, anchorY: 0.74, allowMirror: false }
+  rockLow:  { src: `${PROP_BASE_DIR}02_props_coberturas/prop_01_rocha_cobertura_baixa.png`, scaleW: 1.25, anchorY: 0.75, allowMirror: true },
+  log:      { src: `${PROP_BASE_DIR}02_props_coberturas/prop_02_tronco_caido.png`,          scaleW: 1.25, anchorY: 0.75, allowMirror: true },
+  sandbags: { src: `${PROP_BASE_DIR}02_props_coberturas/prop_03_sacos_areia.png`,           scaleW: 1.25, anchorY: 0.75, allowMirror: true },
+  crates:   { src: `${PROP_BASE_DIR}02_props_coberturas/prop_04_caixas_suprimentos.png`,    scaleW: 1.25, anchorY: 0.75, allowMirror: false },
+  pine:     { src: `${PROP_BASE_DIR}02_props_coberturas/prop_05_pinheiro_cobertura_alta.png`, scaleW: 1.25, anchorY: 0.75, allowMirror: true },
+  tree:     { src: `${PROP_BASE_DIR}02_props_coberturas/prop_06_arvore_floresta.png`,       scaleW: 1.25, anchorY: 0.75, allowMirror: true },
+  rockHigh: { src: `${PROP_BASE_DIR}02_props_coberturas/prop_07_rochedo_alto.png`,          scaleW: 1.25, anchorY: 0.75, allowMirror: true },
+  wreckage: { src: `${PROP_BASE_DIR}02_props_coberturas/prop_08_destrocos_nave.png`,        scaleW: 1.25, anchorY: 0.75, allowMirror: false }
 };
 
 const groundTileAssets = {
@@ -2508,24 +2508,18 @@ function scheduleGroundTileRedraw() {
 
 function tryLoadAssetWithFallbacks(primaryPath) {
   if (groundTileAssets.images[primaryPath]) return;
-  const fileName = primaryPath.split("/").pop();
-  const rawCandidates = [primaryPath];
+  const parts = primaryPath.split("/");
+  const fileName = parts.pop();
+  const subFolder = parts.length > 0 ? parts[parts.length - 1] : "";
 
-  if (primaryPath.startsWith("assets/tiles/")) {
-    rawCandidates.push(
-      `assets/tiles/${fileName}`,
-      `assets/Tiles/${fileName}`,
-      `tiles/${fileName}`,
-      fileName
-    );
-  } else if (primaryPath.startsWith("assets/props/")) {
-    rawCandidates.push(
-      `assets/props/${fileName}`,
-      `assets/Props/${fileName}`,
-      `props/${fileName}`,
-      fileName
-    );
-  }
+  const rawCandidates = [
+    primaryPath,
+    `assets/${subFolder}/${fileName}`,
+    `assets/tiles/${fileName}`,
+    `assets/props/${fileName}`,
+    `${subFolder}/${fileName}`,
+    fileName
+  ];
 
   const candidates = [];
   Array.from(new Set(rawCandidates)).forEach((c) => {
@@ -2545,7 +2539,7 @@ function tryLoadAssetWithFallbacks(primaryPath) {
         groundTileAssets.failed.push(primaryPath);
       }
       if (typeof console !== "undefined" && console.warn) {
-        console.warn("[OPERATION ZERO] Asset da Fase 1 não encontrado:", primaryPath);
+        console.warn("[OPERATION ZERO] Tile/Prop HD não encontrado:", primaryPath);
       }
       return;
     }
@@ -2565,7 +2559,6 @@ function tryLoadAssetWithFallbacks(primaryPath) {
 function initGroundTileAssets() {
   const allAssetPaths = Array.from(new Set([
     ...Object.values(TILE_ASSETS).flat(),
-    ...ALL_FASE1_TILES.map((fn) => `${TILE_BASE_DIR}${fn}`),
     ...Object.values(PROP_ASSETS).map((p) => p.src)
   ]));
   allAssetPaths.forEach((srcPath) => {
@@ -2597,26 +2590,26 @@ function getBaseZoneCategory(battle, gx, gy, surfaceType) {
     const detail = cellHash(gx, gy, 919) % 100;
     const patch = coarse * 0.72 + detail * 0.28;
 
-    // Setor C — Ravina rochosa
+    // Setor C — Ravina rochosa (W)
     if (s === "rock_ridge") {
       if (patch < 68) return "ravine";
       return patch < 86 ? "mud" : "grass";
     }
 
-    // Setor F — Solo queimado/crateras na zona de queda alienígena (SE)
+    // Setor F — Zona de impacto alienígena (SE)
     if (gx >= 29 && gy >= 19) return patch < 86 ? "mud" : "grass";
 
     // Setor B e Heliporto SW — Solo compactado militar
     if (s === "industrial_yard") return patch < 78 ? "mud" : "grass";
 
-    // Setor D — Clareira Central: maioritariamente terra batida/lama no núcleo com relva nas bordas
+    // Setor D — Clareira Central
     if (gx >= 12 && gx <= 27 && gy >= 11 && gy <= 19) {
       const distCenter = Math.hypot((gx - 19.5) / 7.5, (gy - 15) / 4.2);
       if (distCenter < 0.78) return patch < 76 ? "mud" : "grass";
       return patch < 42 ? "mud" : "grass";
     }
 
-    // Setores A e E — Floresta Norte e Sul: predominância de vegetação/relva com clareiras de terra
+    // Setores A e E — Floresta Norte e Sul
     return patch < 28 ? "mud" : "grass";
   }
 
@@ -2628,17 +2621,23 @@ function isPathTileAt(battle, gx, gy) {
   return getBaseZoneCategory(battle, gx, gy) === "path";
 }
 
-function isRavineTileAt(battle, gx, gy) {
-  if (gx < 0 || gx >= GRID_W || gy < 0 || gy >= GRID_H) return false;
-  return getBaseZoneCategory(battle, gx, gy) === "ravine";
-}
-
 function resolveGroundTilePath(battle, gx, gy, surfaceType) {
-  const mIdx = battle ? battle.missionIndex : 0;
   const h = cellHash(gx, gy, 31);
   const zone = getBaseZoneCategory(battle, gx, gy, surfaceType);
+  const elev = getTileElevation(battle, gx, gy);
 
-  // 1. Trilhos e caminhos com deteção automática de cruzamentos, curvas e cantos
+  // 1. Patamares elevados / Falésias
+  if (elev >= 2) {
+    return `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_16_patamar_rochoso.png`;
+  }
+  if (elev === 1) {
+    const lowerRight = gy + 1 < GRID_H && getTileElevation(battle, gx, gy + 1) === 0;
+    const lowerLeft = gx + 1 < GRID_W && getTileElevation(battle, gx + 1, gy) === 0;
+    if (lowerRight) return `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_13_falesia_SE.png`;
+    if (lowerLeft) return `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_14_falesia_SW.png`;
+  }
+
+  // 2. Trilhos e caminhos com curvas e cruzamentos
   if (zone === "path") {
     const n = isPathTileAt(battle, gx, gy - 1);
     const s = isPathTileAt(battle, gx, gy + 1);
@@ -2647,66 +2646,51 @@ function resolveGroundTilePath(battle, gx, gy, surfaceType) {
     const count = (n ? 1 : 0) + (s ? 1 : 0) + (w ? 1 : 0) + (e ? 1 : 0);
 
     if (count >= 3) {
-      return `${TILE_BASE_DIR}tile_trans_grass_path_cross.png`;
+      return `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_08_cruzamento_trilho.png`;
     }
     if (count === 2 && !((n && s) || (w && e))) {
-      return (h & 1) === 0
-        ? `${TILE_BASE_DIR}tile_trans_grass_path_bend.png`
-        : `${TILE_BASE_DIR}tile_trans_grass_path_corner.png`;
+      return `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_07_curva_trilho_1.png`;
     }
-    return `${TILE_BASE_DIR}tile_path.png`;
+    return `${TILE_BASE_DIR}04_folha1_master/f1_03_terra_batida.png`;
   }
 
-  // 2. Ravina ocidental (Setor C)
+  // 3. Ravina rochosa (Setor C)
   if (zone === "ravine") {
-    return `${TILE_BASE_DIR}tile_ravine.png`;
+    return (h & 1) === 0
+      ? `${TILE_BASE_DIR}01_terreno_base/terrain_04_rocha_pedregosa.png`
+      : `${TILE_BASE_DIR}04_folha1_master/f1_04_chao_rochoso.png`;
   }
 
-  // 3. Crateras na zona de impacto alienígena (Setor F) e clareira central
-  if (mIdx === 0) {
-    const isLandingCrater =
-      (gx === 35 && gy === 23) ||
-      (gx === 33 && gy === 25) ||
-      (gx === 37 && gy === 22) ||
-      (gx === 19 && gy === 16);
-    if (isLandingCrater) {
-      return `${TILE_BASE_DIR}tile_trans_mud_crater.png`;
+  // 4. Transições direcionais entre relva e terra batida (NW, NE, SE, SW e cantos)
+  const isMudAt = (nx, ny) => {
+    if (nx < 0 || nx >= GRID_W || ny < 0 || ny >= GRID_H) return false;
+    return getBaseZoneCategory(battle, nx, ny) === "mud";
+  };
+
+  if (zone === "grass") {
+    const mudNW = isMudAt(gx, gy - 1);
+    const mudNE = isMudAt(gx + 1, gy);
+    const mudSE = isMudAt(gx, gy + 1);
+    const mudSW = isMudAt(gx - 1, gy);
+    const mudCount = (mudNW ? 1 : 0) + (mudNE ? 1 : 0) + (mudSE ? 1 : 0) + (mudSW ? 1 : 0);
+
+    if (mudCount >= 2) {
+      return (h & 1) === 0
+        ? `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_05_canto_relva_terra_1.png`
+        : `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_06_canto_relva_terra_2.png`;
     }
+    if (mudNW) return `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_01_borda_relva_terra_NW.png`;
+    if (mudNE) return `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_02_borda_relva_terra_NE.png`;
+    if (mudSE) return `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_03_borda_relva_terra_SE.png`;
+    if (mudSW) return `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_04_borda_relva_terra_SW.png`;
+
+    return (h & 1) === 0
+      ? `${TILE_BASE_DIR}01_terreno_base/terrain_01_relva_A.png`
+      : `${TILE_BASE_DIR}01_terreno_base/terrain_02_relva_B.png`;
   }
 
-  // 4. Transições automáticas de borda (lama/ravina e relva/lama)
-  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  if (zone === "mud") {
-    for (const [dx, dy] of dirs) {
-      if (isRavineTileAt(battle, gx + dx, gy + dy)) {
-        return `${TILE_BASE_DIR}tile_trans_mud_ravine_edge.png`;
-      }
-    }
-    for (const [dx, dy] of dirs) {
-      const nx = gx + dx;
-      const ny = gy + dy;
-      if (nx >= 0 && nx < GRID_W && ny >= 0 && ny < GRID_H) {
-        if (getBaseZoneCategory(battle, nx, ny) === "grass") {
-          return `${TILE_BASE_DIR}tile_trans_grass_mud_edge.png`;
-        }
-      }
-    }
-    return `${TILE_BASE_DIR}tile_mud.png`;
-  }
-
-  // Zona de relva (padrão)
-  for (const [dx, dy] of dirs) {
-    const nx = gx + dx;
-    const ny = gy + dy;
-    if (nx >= 0 && nx < GRID_W && ny >= 0 && ny < GRID_H) {
-      const nz = getBaseZoneCategory(battle, nx, ny);
-      if (nz === "mud") {
-        return `${TILE_BASE_DIR}tile_trans_grass_mud_edge.png`;
-      }
-    }
-  }
-
-  return `${TILE_BASE_DIR}tile_grass.png`;
+  // 5. Terra batida base
+  return `${TILE_BASE_DIR}01_terreno_base/terrain_03_terra_batida.png`;
 }
 
 function drawClippedGroundTile(ctx, sx, sy, w, h, fallbackColor, tilePath, gx = 0, gy = 0) {
@@ -2720,23 +2704,26 @@ function drawClippedGroundTile(ctx, sx, sy, w, h, fallbackColor, tilePath, gx = 
 
   const drawW = w + 1.2;
   const drawH = h + 0.6;
-  const isDirectionalTrans = tilePath.includes("_trans_");
+  const isDirectionalTrans = tilePath.includes("trans_") || tilePath.includes("transicao_") || tilePath.includes("falesia") || tilePath.includes("rampa");
   const mirrorX = !isDirectionalTrans && ((cellHash(gx, gy, 79) & 1) === 1);
 
+  // Tiles v6_HD_ThinRim:
+  // - Terreno e transições planas: 256x144 (losango topo 256x128 + rebordo fino 3D de 16px)
+  // - Falésias e rampas: 256x168 (losango topo 256x128 + parede escarpada de 40px)
+  // Desenhamos a altura completa proporcional (srcH / srcW) a partir do vértice superior do losango
+  // para preservar tanto o rebordo fino de 16px como as falésias de 40px com canal alfa transparente.
+  const srcW = img.naturalWidth;
+  const srcH = img.naturalHeight;
+  const drawFullH = drawW * (srcH / Math.max(1, srcW));
+  const topY = sy - drawH * 0.5;
+
   ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(sx, sy - drawH * 0.5);
-  ctx.lineTo(sx + drawW * 0.5, sy);
-  ctx.lineTo(sx, sy + drawH * 0.5);
-  ctx.lineTo(sx - drawW * 0.5, sy);
-  ctx.closePath();
-  ctx.clip();
   if (mirrorX) {
     ctx.translate(sx, 0);
     ctx.scale(-1, 1);
-    ctx.drawImage(img, -drawW * 0.5, sy - drawH * 0.5, drawW, drawH);
+    ctx.drawImage(img, 0, 0, srcW, srcH, -drawW * 0.5, topY, drawW, drawFullH);
   } else {
-    ctx.drawImage(img, sx - drawW * 0.5, sy - drawH * 0.5, drawW, drawH);
+    ctx.drawImage(img, 0, 0, srcW, srcH, sx - drawW * 0.5, topY, drawW, drawFullH);
   }
   ctx.restore();
   return true;
@@ -2750,7 +2737,14 @@ function drawIsoTerrainColumn(ctx, sx, sy, w, h, elev, surfaceType, gx, gy, canM
 
   // Mostrar apenas as faces expostas: tiles vizinhos à mesma altura
   // partilham a plataforma e não devem criar uma parede em forma de escada.
-  if (elev > 0) {
+  const tilePath = resolveGroundTilePath(state.battle, gx, gy, surfaceType);
+  const tileImg = tilePath ? groundTileAssets.images[tilePath] : null;
+  const isCliffSpriteReady = Boolean(
+    tilePath && (tilePath.includes("falesia") || tilePath.includes("rampa")) &&
+    groundTileAssets.loaded[tilePath] && tileImg && tileImg.complete && tileImg.naturalWidth > 0
+  );
+
+  if (elev > 0 && !isCliffSpriteReady) {
     const depthPx = elev * stepPx;
     const battle = state.battle;
     const leftNeighbor = gx > 0 ? getTileElevation(battle, gx - 1, gy) : 0;
@@ -2793,7 +2787,6 @@ function drawIsoTerrainColumn(ctx, sx, sy, w, h, elev, surfaceType, gx, gy, canM
   const pair = palette[surfaceType] || palette.tactical_earth;
   const baseFill = pair[hash % pair.length];
 
-  const tilePath = resolveGroundTilePath(state.battle, gx, gy, surfaceType);
   const drewSpriteTile = drawClippedGroundTile(ctx, sx, sy, w, h, baseFill, tilePath, gx, gy);
 
   if (!drewSpriteTile) {
@@ -2883,28 +2876,35 @@ function drawMilitaryPropSprite(ctx, sx, sy, w, h, propKey, gx = 0, gy = 0) {
 function resolveMilitaryPropKey(tileType, isForestMission, gx, gy) {
   const hVal = cellHash(gx, gy, 19);
   const isCampOrUrban = !isForestMission || (gx >= 24 && gy <= 12);
+  const isLandingZone = isForestMission && gx >= 29 && gy >= 19;
 
-  // Tile 3 -> Pinheiro (prop_pine.png) nas zonas de floresta; fallback para estruturas no acampamento
+  // Tile 3 -> Árvores altas (pinheiro e árvore frondosa) nas zonas florestais
   if (tileType === 3) {
-    if (isForestMission && !isCampOrUrban) return "pine";
-    if (!isCampOrUrban) return "pine";
+    if (!isCampOrUrban) {
+      return (hVal % 2 === 0) ? "pine" : "tree";
+    }
     return null;
   }
 
-  // Tile 2 -> Rocha (prop_rock.png) ou Tronco caído (prop_log.png)
+  // Tile 2 -> Cobertura alta: rochedo alto na ravina, destroços na zona de impacto, ou rocha/tronco
   if (tileType === 2) {
-    if (gx <= 11 && gy >= 12 && gy <= 21) return "rock";
-    return (hVal % 2 === 0) ? "rock" : "log";
+    if (isLandingZone && (hVal % 3 === 0)) return "wreckage";
+    if (gx <= 11 && gy >= 10 && gy <= 21) return (hVal % 2 === 0) ? "rockHigh" : "rockLow";
+    return (hVal % 2 === 0) ? "rockHigh" : "log";
   }
 
-  // Tile 4 -> Caixas militares (prop_crates.png)
+  // Tile 4 -> Caixas de suprimentos ou destroços militares
   if (tileType === 4) {
+    if (isLandingZone && (hVal % 3 === 0)) return "wreckage";
     return "crates";
   }
 
-  // Tile 1 -> Cobertura baixa: tronco caído (prop_log.png) na floresta ou caixas (prop_crates.png)
+  // Tile 1 -> Cobertura baixa: sacos de areia no acampamento/clareira, tronco caído ou rocha baixa na floresta
   if (tileType === 1) {
-    return (isForestMission && hVal % 2 === 0) ? "log" : "crates";
+    if (isCampOrUrban || (gx >= 12 && gx <= 28 && gy >= 11 && gy <= 24 && (hVal % 2 === 0))) {
+      return "sandbags";
+    }
+    return (hVal % 2 === 0) ? "log" : "rockLow";
   }
 
   return null;
