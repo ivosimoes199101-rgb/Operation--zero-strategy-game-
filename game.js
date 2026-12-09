@@ -1823,7 +1823,6 @@ function startMission(mission, missionIndex = 0) {
     turn: 1,
     phase: "player",
     mode: "normal",
-    hideMapProps: true, // Modo teste de tiles: oculta árvores e objetos por defeito (alternável no botão OBJ)
     camera: { x: 0, y: 0 },
     zoom: 1.0,
     targetZoom: 1.0,
@@ -2045,7 +2044,7 @@ function addBattleLog(msg) {
 
 function getBattleZoom(battle) {
   if (!battle || typeof battle.zoom !== "number" || Number.isNaN(battle.zoom)) return 1.0;
-  return Math.max(0.22, Math.min(3.6, battle.zoom));
+  return Math.max(0.22, Math.min(2.8, battle.zoom));
 }
 
 function clampBattlePan(battle, m) {
@@ -2083,7 +2082,7 @@ function setBattleZoom(deltaOrFactor, anchorPx = null, anchorPy = null) {
   let nextZoom = typeof deltaOrFactor === "number" && deltaOrFactor < 0.25 && deltaOrFactor > -0.25
     ? oldZoom + deltaOrFactor
     : deltaOrFactor;
-  nextZoom = Math.max(0.22, Math.min(3.6, Number(nextZoom.toFixed(2))));
+  nextZoom = Math.max(0.22, Math.min(2.8, Number(nextZoom.toFixed(2))));
   if (nextZoom === oldZoom) return;
 
   b.targetZoom = nextZoom;
@@ -2412,57 +2411,103 @@ function drawContinuousTerrainBackdrop(ctx, battle, m) {
 }
 
 // ===========================================================================
-// MÓDULO DE TILES HD 2.5D & PROPS (COMPATÍVEL v6_HD_ThinRim + v5_HD PROPS)
+// MÓDULO DE ATLAS & TILESET LEVEL 01 (assets/maps/level01/)
 // ===========================================================================
+// Integra diretamente os ficheiros do repositório:
+// - assets/maps/level01/sheet1-terrain.json (+ imagem associada no JSON / sheet1-terrain.png)
+// - assets/maps/level01/sheet2-objects.json (+ imagem associada no JSON / sheet2-objects.png)
+// Mantém compatibilidade retroativa com assets/tiles/ e assets/props/ caso algum frame não exista.
+const LEVEL01_ATLAS_DIR = "assets/maps/level01/";
+const TERRAIN_ATLAS_JSON = `${LEVEL01_ATLAS_DIR}sheet1-terrain.json`;
+const OBJECTS_ATLAS_JSON = `${LEVEL01_ATLAS_DIR}sheet2-objects.json`;
+
 const TILE_BASE_DIR = "assets/tiles/";
-const PROP_BASE_DIR = "assets/tiles/";
+const PROP_BASE_DIR = "assets/props/";
 
 const TILE_ASSETS = {
-  grass: [
-    `${TILE_BASE_DIR}01_terreno_base/terrain_01_relva_A.png`,
-    `${TILE_BASE_DIR}01_terreno_base/terrain_02_relva_B.png`
-  ],
-  mud: [
-    `${TILE_BASE_DIR}01_terreno_base/terrain_03_terra_batida.png`
-  ],
-  ravine: [
-    `${TILE_BASE_DIR}01_terreno_base/terrain_04_rocha_pedregosa.png`
-  ],
-  scorched: [
-    `${TILE_BASE_DIR}01_terreno_base/terrain_07_solo_chamuscado.png`,
-    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_07_solo_impacto_chamuscado.png`
-  ],
-  transGrassMud: [
-    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_01_borda_relva_terra_NW.png`,
-    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_02_borda_relva_terra_NE.png`,
-    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_03_borda_relva_terra_SE.png`,
-    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_04_borda_relva_terra_SW.png`,
-    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_05_canto_relva_terra_1.png`,
-    `${TILE_BASE_DIR}01_terreno_base/terrain_05_transicao_relva_terra_1.png`
-  ],
-  transGrassRock: [
-    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_06_canto_relva_rocha_1.png`,
-    `${TILE_BASE_DIR}01_terreno_base/terrain_06_transicao_relva_rocha_1.png`
-  ],
-  elevated: [
-    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_13_falesia_SE.png`,
-    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_14_falesia_SW.png`,
-    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_15_rampa_subida.png`,
-    `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_16_patamar_rochoso.png`
-  ]
+  grass: [`${TILE_BASE_DIR}tile_grass.png`],
+  forestFloor: [`${TILE_BASE_DIR}tile_mud.png`, `${TILE_BASE_DIR}tile_trans_grass_mud_edge.png`],
+  mud: [`${TILE_BASE_DIR}tile_mud.png`],
+  path: [`${TILE_BASE_DIR}tile_path.png`],
+  ravine: [`${TILE_BASE_DIR}tile_ravine.png`],
+  transGrassMud: [`${TILE_BASE_DIR}tile_trans_grass_mud_edge.png`],
+  transPathBend: [`${TILE_BASE_DIR}tile_trans_grass_path_bend.png`],
+  transPathCorner: [`${TILE_BASE_DIR}tile_trans_grass_path_corner.png`],
+  transPathCross: [`${TILE_BASE_DIR}tile_trans_grass_path_cross.png`],
+  crater: [`${TILE_BASE_DIR}tile_trans_mud_crater.png`],
+  transMudRavine: [`${TILE_BASE_DIR}tile_trans_mud_ravine_edge.png`]
 };
 
-// Props de cobertura (02_props_coberturas/prop_01..08, 320x320, âncora 160,240)
+const ALL_FASE1_TILES = [
+  "tile_grass.png",
+  "tile_mud.png",
+  "tile_path.png",
+  "tile_ravine.png",
+  "tile_trans_grass_mud_edge.png",
+  "tile_trans_grass_path_bend.png",
+  "tile_trans_grass_path_corner.png",
+  "tile_trans_grass_path_cross.png",
+  "tile_trans_mud_crater.png",
+  "tile_trans_mud_ravine_edge.png"
+];
+
 const PROP_ASSETS = {
-  rockLow:  { src: `${PROP_BASE_DIR}02_props_coberturas/prop_01_rocha_cobertura_baixa.png`, scaleW: 1.25, anchorY: 0.75, allowMirror: true },
-  log:      { src: `${PROP_BASE_DIR}02_props_coberturas/prop_02_tronco_caido.png`,          scaleW: 1.25, anchorY: 0.75, allowMirror: true },
-  sandbags: { src: `${PROP_BASE_DIR}02_props_coberturas/prop_03_sacos_areia.png`,           scaleW: 1.25, anchorY: 0.75, allowMirror: true },
-  crates:   { src: `${PROP_BASE_DIR}02_props_coberturas/prop_04_caixas_suprimentos.png`,    scaleW: 1.25, anchorY: 0.75, allowMirror: false },
-  pine:     { src: `${PROP_BASE_DIR}02_props_coberturas/prop_05_pinheiro_cobertura_alta.png`, scaleW: 1.25, anchorY: 0.75, allowMirror: true },
-  tree:     { src: `${PROP_BASE_DIR}02_props_coberturas/prop_06_arvore_floresta.png`,       scaleW: 1.25, anchorY: 0.75, allowMirror: true },
-  rockHigh: { src: `${PROP_BASE_DIR}02_props_coberturas/prop_07_rochedo_alto.png`,          scaleW: 1.25, anchorY: 0.75, allowMirror: true },
-  wreckage: { src: `${PROP_BASE_DIR}02_props_coberturas/prop_08_destrocos_nave.png`,        scaleW: 1.25, anchorY: 0.75, allowMirror: false }
+  pine:   { src: `${PROP_BASE_DIR}prop_pine.png`,   scaleW: 1.06, anchorY: 0.88, allowMirror: true },
+  rock:   { src: `${PROP_BASE_DIR}prop_rock.png`,   scaleW: 1.00, anchorY: 0.72, allowMirror: true },
+  log:    { src: `${PROP_BASE_DIR}prop_log.png`,    scaleW: 1.02, anchorY: 0.72, allowMirror: true },
+  crates: { src: `${PROP_BASE_DIR}prop_crates.png`, scaleW: 1.00, anchorY: 0.74, allowMirror: false }
 };
+
+// Mapeamento semântico de aliases para localizar frames dentro de sheet1-terrain.json e sheet2-objects.json
+const TERRAIN_FRAME_ALIASES = {
+  "tile_grass.png": ["tile_grass", "grass", "relva", "forest_grass", "ground_grass", "tile_0"],
+  "tile_mud.png": ["tile_mud", "mud", "dirt", "earth", "soil", "lama", "terra", "tile_1"],
+  "tile_path.png": ["tile_path", "path", "trail", "road", "caminho", "trilho", "tile_2"],
+  "tile_ravine.png": ["tile_ravine", "ravine", "rock_floor", "cliff", "stone", "ravina", "rocha", "tile_3"],
+  "tile_trans_grass_mud_edge.png": ["tile_trans_grass_mud_edge", "grass_mud_edge", "grass_mud", "trans_grass_mud", "edge_grass_mud"],
+  "tile_trans_grass_path_bend.png": ["tile_trans_grass_path_bend", "grass_path_bend", "path_bend", "trans_path_bend", "bend"],
+  "tile_trans_grass_path_corner.png": ["tile_trans_grass_path_corner", "grass_path_corner", "path_corner", "trans_path_corner", "corner"],
+  "tile_trans_grass_path_cross.png": ["tile_trans_grass_path_cross", "grass_path_cross", "path_cross", "trans_path_cross", "cross"],
+  "tile_trans_mud_crater.png": ["tile_trans_mud_crater", "mud_crater", "crater", "impact", "cratera"],
+  "tile_trans_mud_ravine_edge.png": ["tile_trans_mud_ravine_edge", "mud_ravine_edge", "mud_ravine", "ravine_edge"]
+};
+
+const OBJECT_FRAME_ALIASES = {
+  pine: ["prop_pine", "pine", "tree_pine", "pine_tree", "tree", "pinheiro", "arvore", "foliage"],
+  rock: ["prop_rock", "rock", "boulder", "stone", "rocha", "pedra"],
+  log: ["prop_log", "log", "fallen_log", "trunk", "wood", "tronco"],
+  crates: ["prop_crates", "crates", "crate", "box", "supply", "barricade", "sandbag", "sandbags", "caixas", "caixa"],
+  structure: ["prop_structure", "bunker", "tent", "building", "wall", "container", "ruin", "structure", "estrutura"],
+  alienPod: ["prop_pod", "pod", "ufo", "beacon", "crystal", "alien", "wreck", "nave"]
+};
+
+const ozAtlasSystem = {
+  terrain: {
+    jsonPath: TERRAIN_ATLAS_JSON,
+    jsonLoaded: false,
+    imageReady: false,
+    image: null,
+    imageSrc: "",
+    frames: {},
+    orderedFrames: [],
+    error: null
+  },
+  objects: {
+    jsonPath: OBJECTS_ATLAS_JSON,
+    jsonLoaded: false,
+    imageReady: false,
+    image: null,
+    imageSrc: "",
+    frames: {},
+    orderedFrames: [],
+    error: null
+  },
+  initialized: false
+};
+
+if (typeof window !== "undefined") {
+  window.OZ_ATLAS = ozAtlasSystem;
+}
 
 const groundTileAssets = {
   images: {},
@@ -2482,29 +2527,245 @@ function scheduleGroundTileRedraw() {
   });
 }
 
-function buildCandidatesForPath(pathStr) {
-  const parts = pathStr.split("/");
-  const fileName = parts.pop();
-  const subFolder = parts.length > 0 ? parts[parts.length - 1] : "";
-  const raw = [
-    pathStr,
-    `assets/${subFolder}/${fileName}`,
-    `assets/tiles/${fileName}`,
-    `assets/props/${fileName}`,
-    `${subFolder}/${fileName}`,
-    fileName
-  ];
-  const out = [];
-  Array.from(new Set(raw)).forEach((c) => {
-    out.push(c);
-    if (c.endsWith(".png")) out.push(c.replace(/\.png$/, ".PNG"));
-  });
-  return out;
+function normalizeAtlasKey(rawKey) {
+  return String(rawKey || "")
+    .toLowerCase()
+    .replace(/^.*[\\/]/, "")
+    .replace(/\.(png|jpg|jpeg|webp)$/i, "")
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+}
+
+function parseAtlasJsonData(jsonData, sheetTarget) {
+  if (!jsonData || typeof jsonData !== "object") return;
+
+  const framesMap = {};
+  const ordered = [];
+
+  const registerFrame = (rawName, entry) => {
+    if (!entry || typeof entry !== "object") return;
+    const rect = entry.frame || entry;
+    const x = Number(rect.x ?? rect.left ?? 0);
+    const y = Number(rect.y ?? rect.top ?? 0);
+    const w = Number(rect.w ?? rect.width ?? 0);
+    const h = Number(rect.h ?? rect.height ?? 0);
+    if (w <= 0 || h <= 0) return;
+
+    const sss = entry.spriteSourceSize || null;
+    const ss = entry.sourceSize || null;
+    const pivot = entry.pivot || entry.anchor || null;
+
+    const record = {
+      name: String(rawName),
+      x,
+      y,
+      w,
+      h,
+      rotated: Boolean(entry.rotated),
+      trimmed: Boolean(entry.trimmed && sss && ss),
+      trimX: sss ? Number(sss.x || 0) : 0,
+      trimY: sss ? Number(sss.y || 0) : 0,
+      sourceW: ss ? Number(ss.w || w) : w,
+      sourceH: ss ? Number(ss.h || h) : h,
+      pivotX: pivot && typeof pivot.x === "number" ? pivot.x : null,
+      pivotY: pivot && typeof pivot.y === "number" ? pivot.y : null
+    };
+
+    const norm = normalizeAtlasKey(rawName);
+    framesMap[norm] = record;
+    ordered.push(record);
+  };
+
+  if (Array.isArray(jsonData.frames)) {
+    jsonData.frames.forEach((item, idx) => {
+      const fname = item.filename || item.name || item.id || `frame_${idx}`;
+      registerFrame(fname, item);
+    });
+  } else if (jsonData.frames && typeof jsonData.frames === "object") {
+    Object.entries(jsonData.frames).forEach(([fname, item]) => {
+      registerFrame(fname, item);
+    });
+  } else if (jsonData.sprites && typeof jsonData.sprites === "object") {
+    Object.entries(jsonData.sprites).forEach(([fname, item]) => {
+      registerFrame(fname, item);
+    });
+  } else if (jsonData.tiles && typeof jsonData.tiles === "object" && !Array.isArray(jsonData.tiles)) {
+    Object.entries(jsonData.tiles).forEach(([fname, item]) => {
+      registerFrame(fname, item);
+    });
+  } else {
+    // Suporte para dicionário plano { "nome_frame": { "x": ..., "y": ..., "w": ..., "h": ... } }
+    Object.entries(jsonData).forEach(([fname, item]) => {
+      if (fname === "meta" || fname === "image" || fname === "texture") return;
+      if (item && typeof item === "object" && (typeof item.w === "number" || typeof item.width === "number" || item.frame)) {
+        registerFrame(fname, item);
+      }
+    });
+  }
+
+  // Suporte adicional para formato tileset por grelha (tilewidth/tileheight/columns)
+  if (ordered.length === 0 && Number(jsonData.tilewidth) > 0 && Number(jsonData.tileheight) > 0) {
+    const tw = Number(jsonData.tilewidth);
+    const th = Number(jsonData.tileheight);
+    const cols = Math.max(1, Number(jsonData.columns || 4));
+    const count = Math.max(1, Number(jsonData.tilecount || 16));
+    for (let i = 0; i < count; i++) {
+      const gx = (i % cols) * tw;
+      const gy = Math.floor(i / cols) * th;
+      registerFrame(`tile_${i}`, { x: gx, y: gy, w: tw, h: th });
+    }
+  }
+
+  sheetTarget.frames = framesMap;
+  sheetTarget.orderedFrames = ordered;
+  sheetTarget.jsonLoaded = true;
+}
+
+function loadAtlasSheetImage(jsonData, sheetTarget, defaultPngName) {
+  const metaImg =
+    (jsonData && jsonData.meta && jsonData.meta.image) ||
+    (jsonData && (jsonData.image || jsonData.texture || jsonData.spriteSheet)) ||
+    defaultPngName;
+
+  const cleanFileName = String(metaImg).split("/").pop();
+  const candidates = Array.from(new Set([
+    `${LEVEL01_ATLAS_DIR}${metaImg}`,
+    `${LEVEL01_ATLAS_DIR}${cleanFileName}`,
+    `${LEVEL01_ATLAS_DIR}${defaultPngName}`,
+    `${LEVEL01_ATLAS_DIR}${defaultPngName.replace(/\.png$/i, ".webp")}`,
+    cleanFileName,
+    defaultPngName
+  ]));
+
+  let attempt = 0;
+  const img = new Image();
+  sheetTarget.image = img;
+
+  const tryNextImg = () => {
+    if (attempt >= candidates.length) {
+      sheetTarget.imageReady = false;
+      sheetTarget.error = `Imagem não encontrada (${defaultPngName})`;
+      if (typeof console !== "undefined" && console.warn) {
+        console.warn("[OPERATION ZERO] Imagem do atlas não encontrada:", candidates[0]);
+      }
+      return;
+    }
+    const url = candidates[attempt++];
+    sheetTarget.imageSrc = url;
+    img.src = url;
+  };
+
+  img.onload = () => {
+    sheetTarget.imageReady = true;
+    sheetTarget.error = null;
+    scheduleGroundTileRedraw();
+  };
+  img.onerror = tryNextImg;
+  tryNextImg();
+}
+
+function loadLevel01Atlas(jsonUrl, sheetTarget, defaultPngName) {
+  if (typeof fetch !== "function") return;
+  const fallbackUrls = Array.from(new Set([
+    jsonUrl,
+    `./${jsonUrl}`,
+    jsonUrl.replace("assets/maps/level01/", "maps/level01/")
+  ]));
+
+  const attemptFetch = (idx) => {
+    if (idx >= fallbackUrls.length) {
+      sheetTarget.jsonLoaded = false;
+      sheetTarget.error = `JSON não encontrado (${jsonUrl.split("/").pop()})`;
+      return;
+    }
+    fetch(fallbackUrls[idx], { cache: "no-cache" })
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((data) => {
+        parseAtlasJsonData(data, sheetTarget);
+        loadAtlasSheetImage(data, sheetTarget, defaultPngName);
+        scheduleGroundTileRedraw();
+      })
+      .catch(() => {
+        attemptFetch(idx + 1);
+      });
+  };
+
+  attemptFetch(0);
+}
+
+function findFrameInAtlas(sheetTarget, aliases, fallbackIndex = -1) {
+  if (!sheetTarget || !sheetTarget.jsonLoaded || !sheetTarget.imageReady || !sheetTarget.image) {
+    return null;
+  }
+  const keys = Object.keys(sheetTarget.frames);
+  if (!keys.length) return null;
+
+  for (const alias of aliases) {
+    const norm = normalizeAtlasKey(alias);
+    if (sheetTarget.frames[norm]) {
+      return { image: sheetTarget.image, frame: sheetTarget.frames[norm] };
+    }
+  }
+
+  for (const alias of aliases) {
+    const norm = normalizeAtlasKey(alias);
+    if (!norm) continue;
+    const partialKey = keys.find((k) => k === norm || k.includes(norm) || norm.includes(k));
+    if (partialKey && sheetTarget.frames[partialKey]) {
+      return { image: sheetTarget.image, frame: sheetTarget.frames[partialKey] };
+    }
+  }
+
+  if (fallbackIndex >= 0 && sheetTarget.orderedFrames[fallbackIndex]) {
+    return { image: sheetTarget.image, frame: sheetTarget.orderedFrames[fallbackIndex] };
+  }
+
+  return null;
+}
+
+function resolveTerrainAtlasSprite(tilePath) {
+  const fileName = String(tilePath || "").split("/").pop();
+  const aliases = TERRAIN_FRAME_ALIASES[fileName] || [normalizeAtlasKey(fileName)];
+  const fallbackIdx = ALL_FASE1_TILES.indexOf(fileName);
+  return findFrameInAtlas(ozAtlasSystem.terrain, aliases, fallbackIdx);
+}
+
+function resolveObjectAtlasSprite(propKey) {
+  const aliases = OBJECT_FRAME_ALIASES[propKey] || [propKey];
+  const orderKeys = ["pine", "rock", "log", "crates", "structure", "alienPod"];
+  const fallbackIdx = orderKeys.indexOf(propKey);
+  return findFrameInAtlas(ozAtlasSystem.objects, aliases, fallbackIdx);
 }
 
 function tryLoadAssetWithFallbacks(primaryPath) {
   if (groundTileAssets.images[primaryPath]) return;
-  const candidates = buildCandidatesForPath(primaryPath);
+  const fileName = primaryPath.split("/").pop();
+  const rawCandidates = [primaryPath];
+
+  if (primaryPath.startsWith("assets/tiles/")) {
+    rawCandidates.push(
+      `assets/tiles/${fileName}`,
+      `assets/Tiles/${fileName}`,
+      `tiles/${fileName}`,
+      fileName
+    );
+  } else if (primaryPath.startsWith("assets/props/")) {
+    rawCandidates.push(
+      `assets/props/${fileName}`,
+      `assets/Props/${fileName}`,
+      `props/${fileName}`,
+      fileName
+    );
+  }
+
+  const candidates = [];
+  Array.from(new Set(rawCandidates)).forEach((c) => {
+    candidates.push(c);
+    if (c.endsWith(".png")) candidates.push(c.replace(/\.png$/, ".PNG"));
+  });
 
   let attempt = 0;
   const img = new Image();
@@ -2516,9 +2777,6 @@ function tryLoadAssetWithFallbacks(primaryPath) {
       groundTileAssets.loaded[primaryPath] = false;
       if (!groundTileAssets.failed.includes(primaryPath)) {
         groundTileAssets.failed.push(primaryPath);
-      }
-      if (typeof console !== "undefined" && console.warn) {
-        console.warn("[OPERATION ZERO] Tile/Prop HD não encontrado:", primaryPath);
       }
       return;
     }
@@ -2536,11 +2794,19 @@ function tryLoadAssetWithFallbacks(primaryPath) {
 }
 
 function initGroundTileAssets() {
-  Object.values(TILE_ASSETS).flat().forEach((srcPath) => {
+  if (!ozAtlasSystem.initialized) {
+    ozAtlasSystem.initialized = true;
+    loadLevel01Atlas(TERRAIN_ATLAS_JSON, ozAtlasSystem.terrain, "sheet1-terrain.png");
+    loadLevel01Atlas(OBJECTS_ATLAS_JSON, ozAtlasSystem.objects, "sheet2-objects.png");
+  }
+
+  const allAssetPaths = Array.from(new Set([
+    ...Object.values(TILE_ASSETS).flat(),
+    ...ALL_FASE1_TILES.map((fn) => `${TILE_BASE_DIR}${fn}`),
+    ...Object.values(PROP_ASSETS).map((p) => p.src)
+  ]));
+  allAssetPaths.forEach((srcPath) => {
     tryLoadAssetWithFallbacks(srcPath);
-  });
-  Object.values(PROP_ASSETS).forEach((propSpec) => {
-    tryLoadAssetWithFallbacks(propSpec.src);
   });
 }
 
@@ -2564,202 +2830,176 @@ function getBaseZoneCategory(battle, gx, gy, surfaceType) {
 
   const mIdx = battle ? battle.missionIndex : 0;
   if (mIdx === 0) {
-    // Interpolação bilinear suave em blocos 4x4 para evitar ilhas isoladas de 1 tile
-    const bx = Math.floor(gx / 4);
-    const by = Math.floor(gy / 4);
-    const fx = (gx % 4) / 4;
-    const fy = (gy % 4) / 4;
-    const h00 = cellHash(bx, by, 917) % 100;
-    const h10 = cellHash(bx + 1, by, 917) % 100;
-    const h01 = cellHash(bx, by + 1, 917) % 100;
-    const h11 = cellHash(bx + 1, by + 1, 917) % 100;
-    const top = h00 * (1 - fx) + h10 * fx;
-    const bot = h01 * (1 - fx) + h11 * fx;
-    const patch = top * (1 - fy) + bot * fy;
+    const coarse = cellHash(Math.floor(gx / 3), Math.floor(gy / 3), 917) % 100;
+    const detail = cellHash(gx, gy, 919) % 100;
+    const patch = coarse * 0.72 + detail * 0.28;
 
-    // Setor C — Ravina rochosa (W)
+    // Setor C — Ravina rochosa
     if (s === "rock_ridge") {
       if (patch < 68) return "ravine";
       return patch < 86 ? "mud" : "grass";
     }
 
-    // Setor F — Zona de impacto alienígena (SE) com solo chamuscado no epicentro
-    if (gx >= 29 && gy >= 19) {
-      const distImpact = Math.hypot(gx - 35, gy - 24);
-      if (distImpact <= 3.6 && patch < 75) return "scorched";
-      return patch < 86 ? "mud" : "grass";
-    }
+    // Setor F — Solo queimado/crateras na zona de queda alienígena (SE)
+    if (gx >= 29 && gy >= 19) return patch < 86 ? "mud" : "grass";
 
     // Setor B e Heliporto SW — Solo compactado militar
     if (s === "industrial_yard") return patch < 78 ? "mud" : "grass";
 
-    // Setor D — Clareira Central
+    // Setor D — Clareira Central: maioritariamente terra batida/lama no núcleo com relva nas bordas
     if (gx >= 12 && gx <= 27 && gy >= 11 && gy <= 19) {
       const distCenter = Math.hypot((gx - 19.5) / 7.5, (gy - 15) / 4.2);
       if (distCenter < 0.78) return patch < 76 ? "mud" : "grass";
       return patch < 42 ? "mud" : "grass";
     }
 
-    // Setores A e E — Floresta Norte e Sul
+    // Setores A e E — Floresta Norte e Sul: predominância de vegetação/relva com clareiras de terra
     return patch < 28 ? "mud" : "grass";
   }
 
   return (gx + gy) % 5 === 0 ? "mud" : "grass";
 }
 
-function resolveGroundTileCandidates(battle, gx, gy, surfaceType) {
+function isPathTileAt(battle, gx, gy) {
+  if (gx < 0 || gx >= GRID_W || gy < 0 || gy >= GRID_H) return false;
+  return getBaseZoneCategory(battle, gx, gy) === "path";
+}
+
+function isRavineTileAt(battle, gx, gy) {
+  if (gx < 0 || gx >= GRID_W || gy < 0 || gy >= GRID_H) return false;
+  return getBaseZoneCategory(battle, gx, gy) === "ravine";
+}
+
+function resolveGroundTilePath(battle, gx, gy, surfaceType) {
+  const mIdx = battle ? battle.missionIndex : 0;
   const h = cellHash(gx, gy, 31);
   const zone = getBaseZoneCategory(battle, gx, gy, surfaceType);
-  const elev = getTileElevation(battle, gx, gy);
 
-  const grassBase = (h & 1) === 0
-    ? `${TILE_BASE_DIR}01_terreno_base/terrain_01_relva_A.png`
-    : `${TILE_BASE_DIR}01_terreno_base/terrain_02_relva_B.png`;
-  const grassAlt = (h & 1) === 0
-    ? `${TILE_BASE_DIR}01_terreno_base/terrain_02_relva_B.png`
-    : `${TILE_BASE_DIR}01_terreno_base/terrain_01_relva_A.png`;
-  const mudBase = `${TILE_BASE_DIR}01_terreno_base/terrain_03_terra_batida.png`;
-  const rockBase = `${TILE_BASE_DIR}01_terreno_base/terrain_04_rocha_pedregosa.png`;
-  const scorchedBase = `${TILE_BASE_DIR}01_terreno_base/terrain_07_solo_chamuscado.png`;
-  const scorchedAlt = `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_07_solo_impacto_chamuscado.png`;
-  const transMudBase = `${TILE_BASE_DIR}01_terreno_base/terrain_05_transicao_relva_terra_1.png`;
-  const transRockBase = `${TILE_BASE_DIR}01_terreno_base/terrain_06_transicao_relva_rocha_1.png`;
-
-  // 1. Patamares elevados / Falésias
-  if (elev >= 2) {
-    return [
-      `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_16_patamar_rochoso.png`,
-      rockBase,
-      grassBase
-    ];
-  }
-  if (elev === 1) {
-    const lowerRight = gy + 1 < GRID_H && getTileElevation(battle, gx, gy + 1) === 0;
-    const lowerLeft = gx + 1 < GRID_W && getTileElevation(battle, gx + 1, gy) === 0;
-    if (lowerRight) {
-      return [
-        `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_13_falesia_SE.png`,
-        rockBase,
-        grassBase
-      ];
-    }
-    if (lowerLeft) {
-      return [
-        `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_14_falesia_SW.png`,
-        rockBase,
-        grassBase
-      ];
-    }
-  }
-
-  // 2. Trilhos e caminhos (usa terrain_03_terra_batida.png de 01_terreno_base)
+  // 1. Trilhos e caminhos com deteção automática de cruzamentos, curvas e cantos
   if (zone === "path") {
-    return [mudBase, rockBase];
+    const n = isPathTileAt(battle, gx, gy - 1);
+    const s = isPathTileAt(battle, gx, gy + 1);
+    const w = isPathTileAt(battle, gx - 1, gy);
+    const e = isPathTileAt(battle, gx + 1, gy);
+    const count = (n ? 1 : 0) + (s ? 1 : 0) + (w ? 1 : 0) + (e ? 1 : 0);
+
+    if (count >= 3) {
+      return `${TILE_BASE_DIR}tile_trans_grass_path_cross.png`;
+    }
+    if (count === 2 && !((n && s) || (w && e))) {
+      return (h & 1) === 0
+        ? `${TILE_BASE_DIR}tile_trans_grass_path_bend.png`
+        : `${TILE_BASE_DIR}tile_trans_grass_path_corner.png`;
+    }
+    return `${TILE_BASE_DIR}tile_path.png`;
   }
 
-  // 3. Zona de impacto chamuscada (Setor F)
-  if (zone === "scorched") {
-    return (h & 1) === 0 ? [scorchedBase, scorchedAlt, mudBase] : [scorchedAlt, scorchedBase, mudBase];
-  }
-
-  // 4. Ravina rochosa (Setor C)
+  // 2. Ravina ocidental (Setor C)
   if (zone === "ravine") {
-    return [rockBase, mudBase];
+    return `${TILE_BASE_DIR}tile_ravine.png`;
   }
 
-  // 5. Transições direcionais entre relva e terra/rocha (usa apenas ficheiros reais v6)
-  const getCat = (nx, ny) => {
-    if (nx < 0 || nx >= GRID_W || ny < 0 || ny >= GRID_H) return "grass";
-    return getBaseZoneCategory(battle, nx, ny);
-  };
-
-  if (zone === "grass") {
-    const cNW = getCat(gx, gy - 1);
-    const cNE = getCat(gx + 1, gy);
-    const cSE = getCat(gx, gy + 1);
-    const cSW = getCat(gx - 1, gy);
-
-    const isRockAdj = [cNW, cNE, cSE, cSW].includes("ravine");
-    if (isRockAdj) {
-      return [
-        `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_06_canto_relva_rocha_1.png`,
-        transRockBase,
-        grassBase
-      ];
+  // 3. Crateras na zona de impacto alienígena (Setor F) e clareira central
+  if (mIdx === 0) {
+    const isLandingCrater =
+      (gx === 35 && gy === 23) ||
+      (gx === 33 && gy === 25) ||
+      (gx === 37 && gy === 22) ||
+      (gx === 19 && gy === 16);
+    if (isLandingCrater) {
+      return `${TILE_BASE_DIR}tile_trans_mud_crater.png`;
     }
-
-    const mudNW = cNW === "mud" || cNW === "path" || cNW === "scorched";
-    const mudNE = cNE === "mud" || cNE === "path" || cNE === "scorched";
-    const mudSE = cSE === "mud" || cSE === "path" || cSE === "scorched";
-    const mudSW = cSW === "mud" || cSW === "path" || cSW === "scorched";
-    const mudCount = (mudNW ? 1 : 0) + (mudNE ? 1 : 0) + (mudSE ? 1 : 0) + (mudSW ? 1 : 0);
-
-    if (mudCount >= 2) {
-      return [
-        `${TILE_BASE_DIR}03_transicoes_detalhadas/trans_05_canto_relva_terra_1.png`,
-        transMudBase,
-        grassBase
-      ];
-    }
-    if (mudNW) return [`${TILE_BASE_DIR}03_transicoes_detalhadas/trans_01_borda_relva_terra_NW.png`, transMudBase, grassBase];
-    if (mudNE) return [`${TILE_BASE_DIR}03_transicoes_detalhadas/trans_02_borda_relva_terra_NE.png`, transMudBase, grassBase];
-    if (mudSE) return [`${TILE_BASE_DIR}03_transicoes_detalhadas/trans_03_borda_relva_terra_SE.png`, transMudBase, grassBase];
-    if (mudSW) return [`${TILE_BASE_DIR}03_transicoes_detalhadas/trans_04_borda_relva_terra_SW.png`, transMudBase, grassBase];
-
-    return [grassBase, grassAlt];
   }
 
-  // 6. Terra batida base
-  return [mudBase, rockBase];
+  // 4. Transições automáticas de borda (lama/ravina e relva/lama)
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  if (zone === "mud") {
+    for (const [dx, dy] of dirs) {
+      if (isRavineTileAt(battle, gx + dx, gy + dy)) {
+        return `${TILE_BASE_DIR}tile_trans_mud_ravine_edge.png`;
+      }
+    }
+    for (const [dx, dy] of dirs) {
+      const nx = gx + dx;
+      const ny = gy + dy;
+      if (nx >= 0 && nx < GRID_W && ny >= 0 && ny < GRID_H) {
+        if (getBaseZoneCategory(battle, nx, ny) === "grass") {
+          return `${TILE_BASE_DIR}tile_trans_grass_mud_edge.png`;
+        }
+      }
+    }
+    return `${TILE_BASE_DIR}tile_mud.png`;
+  }
+
+  // Zona de relva (padrão)
+  for (const [dx, dy] of dirs) {
+    const nx = gx + dx;
+    const ny = gy + dy;
+    if (nx >= 0 && nx < GRID_W && ny >= 0 && ny < GRID_H) {
+      const nz = getBaseZoneCategory(battle, nx, ny);
+      if (nz === "mud") {
+        return `${TILE_BASE_DIR}tile_trans_grass_mud_edge.png`;
+      }
+    }
+  }
+
+  return `${TILE_BASE_DIR}tile_grass.png`;
 }
 
-function pickFirstReadyTilePath(candidates) {
-  if (!Array.isArray(candidates)) return candidates || null;
-  for (const p of candidates) {
-    const img = groundTileAssets.images[p];
-    if (groundTileAssets.loaded[p] && img && img.complete && img.naturalWidth > 0) {
-      return p;
-    }
+function drawAtlasSubRect(ctx, atlasImg, frame, dx, dy, dw, dh) {
+  if (frame.trimmed && frame.sourceW > 0 && frame.sourceH > 0) {
+    const scaleX = dw / frame.sourceW;
+    const scaleY = dh / frame.sourceH;
+    const subX = dx + frame.trimX * scaleX;
+    const subY = dy + frame.trimY * scaleY;
+    const subW = frame.w * scaleX;
+    const subH = frame.h * scaleY;
+    ctx.drawImage(atlasImg, frame.x, frame.y, frame.w, frame.h, subX, subY, subW, subH);
+  } else {
+    ctx.drawImage(atlasImg, frame.x, frame.y, frame.w, frame.h, dx, dy, dw, dh);
   }
-  return candidates[0] || null;
 }
 
-function drawClippedGroundTile(ctx, sx, sy, w, h, fallbackColor, tileCandidates, gx = 0, gy = 0, isPathOverlay = false) {
-  const tilePath = pickFirstReadyTilePath(tileCandidates);
-  const img = tilePath ? groundTileAssets.images[tilePath] : null;
-  const isReady = Boolean(tilePath && groundTileAssets.loaded[tilePath] && img && img.complete && img.naturalWidth > 0);
+function drawClippedGroundTile(ctx, sx, sy, w, h, fallbackColor, tilePath, gx = 0, gy = 0) {
+  const atlasHit = resolveTerrainAtlasSprite(tilePath);
+  const img = !atlasHit && tilePath ? groundTileAssets.images[tilePath] : null;
+  const isIndividualReady = Boolean(!atlasHit && tilePath && groundTileAssets.loaded[tilePath] && img && img.complete && img.naturalWidth > 0);
 
-  if (!isReady) {
+  if (!atlasHit && !isIndividualReady) {
     drawIsoDiamond(ctx, sx, sy, w + 1.2, h + 0.6, fallbackColor, null, 0);
     return false;
   }
 
-  // Sobreposição mínima de 1.35px elimina fendas sub-pixel entre losangos sem desfocar as bordas
-  const drawW = w + 1.35;
-  const drawH = h + 0.68;
-  const isDirectionalTrans = tilePath.includes("trans_") || tilePath.includes("transicao_") || tilePath.includes("falesia") || tilePath.includes("rampa");
+  const drawW = w + 1.2;
+  const drawH = h + 0.6;
+  const isDirectionalTrans = String(tilePath).includes("_trans_");
   const mirrorX = !isDirectionalTrans && ((cellHash(gx, gy, 79) & 1) === 1);
 
-  const srcW = img.naturalWidth;
-  const srcH = img.naturalHeight;
-  const aspect = srcH / Math.max(1, srcW);
-  const drawFullH = drawW * aspect;
-  // Se o sprite for mais alto que 2:1 (ex: falésia/rampa), ancora pela base inferior do losango; caso contrário centra no losango
-  const topY = aspect > 0.62 ? (sy + drawH * 0.5 - drawFullH) : (sy - drawFullH * 0.5);
-
   ctx.save();
-  if (mirrorX) {
+  ctx.beginPath();
+  ctx.moveTo(sx, sy - drawH * 0.5);
+  ctx.lineTo(sx + drawW * 0.5, sy);
+  ctx.lineTo(sx, sy + drawH * 0.5);
+  ctx.lineTo(sx - drawW * 0.5, sy);
+  ctx.closePath();
+  ctx.clip();
+
+  if (atlasHit) {
+    if (mirrorX) {
+      ctx.translate(sx, 0);
+      ctx.scale(-1, 1);
+      drawAtlasSubRect(ctx, atlasHit.image, atlasHit.frame, -drawW * 0.5, sy - drawH * 0.5, drawW, drawH);
+    } else {
+      drawAtlasSubRect(ctx, atlasHit.image, atlasHit.frame, sx - drawW * 0.5, sy - drawH * 0.5, drawW, drawH);
+    }
+  } else if (mirrorX) {
     ctx.translate(sx, 0);
     ctx.scale(-1, 1);
-    ctx.drawImage(img, 0, 0, srcW, srcH, -drawW * 0.5, topY, drawW, drawFullH);
+    ctx.drawImage(img, -drawW * 0.5, sy - drawH * 0.5, drawW, drawH);
   } else {
-    ctx.drawImage(img, 0, 0, srcW, srcH, sx - drawW * 0.5, topY, drawW, drawFullH);
+    ctx.drawImage(img, sx - drawW * 0.5, sy - drawH * 0.5, drawW, drawH);
   }
   ctx.restore();
-
-  if (isPathOverlay) {
-    drawIsoDiamond(ctx, sx, sy, w * 0.94, h * 0.94, "rgba(24, 17, 11, 0.24)", null, 0);
-  }
   return true;
 }
 
@@ -2769,15 +3009,9 @@ function drawIsoTerrainColumn(ctx, sx, sy, w, h, elev, surfaceType, gx, gy, canM
   const stepPx = Math.max(2, Math.round(h * 0.48));
   const hash = ((gx * 73 + gy * 37 + (gx ^ gy) * 13) % 29);
 
-  const tileCandidates = resolveGroundTileCandidates(state.battle, gx, gy, surfaceType);
-  const resolvedPath = pickFirstReadyTilePath(tileCandidates);
-  const tileImg = resolvedPath ? groundTileAssets.images[resolvedPath] : null;
-  const isCliffSpriteReady = Boolean(
-    resolvedPath && (resolvedPath.includes("falesia") || resolvedPath.includes("rampa")) &&
-    groundTileAssets.loaded[resolvedPath] && tileImg && tileImg.complete && tileImg.naturalWidth > 0
-  );
-
-  if (elev > 0 && !isCliffSpriteReady) {
+  // Mostrar apenas as faces expostas: tiles vizinhos à mesma altura
+  // partilham a plataforma e não devem criar uma parede em forma de escada.
+  if (elev > 0) {
     const depthPx = elev * stepPx;
     const battle = state.battle;
     const leftNeighbor = gx > 0 ? getTileElevation(battle, gx - 1, gy) : 0;
@@ -2806,6 +3040,7 @@ function drawIsoTerrainColumn(ctx, sx, sy, w, h, elev, surfaceType, gx, gy, canM
     }
   }
 
+  // Paleta de materiais militares coerentes com variação natural (fallback se imagem ainda não carregou)
   const palette = {
     forest_ground: ["#243827", "#29402c", "#213324"],
     dirt_road: ["#4b3c2b", "#534330", "#443627"],
@@ -2818,9 +3053,9 @@ function drawIsoTerrainColumn(ctx, sx, sy, w, h, elev, surfaceType, gx, gy, canM
   };
   const pair = palette[surfaceType] || palette.tactical_earth;
   const baseFill = pair[hash % pair.length];
-  const isPathOverlay = surfaceType === "dirt_path" || surfaceType === "dirt_road";
 
-  const drewSpriteTile = drawClippedGroundTile(ctx, sx, sy, w, h, baseFill, tileCandidates, gx, gy, isPathOverlay);
+  const tilePath = resolveGroundTilePath(state.battle, gx, gy, surfaceType);
+  const drewSpriteTile = drawClippedGroundTile(ctx, sx, sy, w, h, baseFill, tilePath, gx, gy);
 
   if (!drewSpriteTile) {
     if (surfaceType === "asphalt_road") {
@@ -2849,7 +3084,11 @@ function drawIsoTerrainColumn(ctx, sx, sy, w, h, elev, surfaceType, gx, gy, canM
     }
   }
 
-  // Mantém a textura HD limpa sem véu esbranquiçado por cima
+  // Perspetiva atmosférica e iluminação direcional suave do topo-esquerdo para baixo-direito
+  const lightAlpha = Math.max(0, 0.03 - (gx + gy) * 0.0012);
+  if (lightAlpha > 0) {
+    drawIsoDiamond(ctx, sx, sy, w + 1.4, h + 1.0, `rgba(226, 240, 255, ${lightAlpha.toFixed(4)})`, null, 0);
+  }
 
   // Fumo tático
   if (smokeHere) {
@@ -2874,15 +3113,18 @@ function drawIsoBoardSkirt(ctx, battle, m) {
 }
 
 function drawMilitaryPropSprite(ctx, sx, sy, w, h, propKey, gx = 0, gy = 0) {
-  const spec = PROP_ASSETS[propKey];
-  if (!spec) return false;
-  const img = groundTileAssets.images[spec.src];
-  const isReady = Boolean(groundTileAssets.loaded[spec.src] && img && img.complete && img.naturalWidth > 0);
-  if (!isReady) return false;
+  const spec = PROP_ASSETS[propKey] || { scaleW: 1.02, anchorY: 0.78, allowMirror: true };
+  const atlasHit = resolveObjectAtlasSprite(propKey);
+  const img = !atlasHit && spec.src ? groundTileAssets.images[spec.src] : null;
+  const isIndividualReady = Boolean(!atlasHit && spec.src && groundTileAssets.loaded[spec.src] && img && img.complete && img.naturalWidth > 0);
+  if (!atlasHit && !isIndividualReady) return false;
 
   const drawW = w * spec.scaleW;
-  const aspect = img.naturalHeight / Math.max(1, img.naturalWidth);
+  const srcW = atlasHit ? (atlasHit.frame.sourceW || atlasHit.frame.w) : img.naturalWidth;
+  const srcH = atlasHit ? (atlasHit.frame.sourceH || atlasHit.frame.h) : img.naturalHeight;
+  const aspect = srcH / Math.max(1, srcW);
   const drawH = drawW * aspect;
+  const anchorY = (atlasHit && typeof atlasHit.frame.pivotY === "number") ? atlasHit.frame.pivotY : spec.anchorY;
   const mirrorX = spec.allowMirror && ((cellHash(gx, gy, 43) & 1) === 1);
 
   ctx.save();
@@ -2891,12 +3133,20 @@ function drawMilitaryPropSprite(ctx, sx, sy, w, h, propKey, gx = 0, gy = 0) {
   ctx.fillStyle = "rgba(4, 8, 6, 0.50)";
   ctx.fill();
 
-  if (mirrorX) {
+  if (atlasHit) {
+    if (mirrorX) {
+      ctx.translate(sx, 0);
+      ctx.scale(-1, 1);
+      drawAtlasSubRect(ctx, atlasHit.image, atlasHit.frame, -drawW * 0.5, sy - drawH * anchorY, drawW, drawH);
+    } else {
+      drawAtlasSubRect(ctx, atlasHit.image, atlasHit.frame, sx - drawW * 0.5, sy - drawH * anchorY, drawW, drawH);
+    }
+  } else if (mirrorX) {
     ctx.translate(sx, 0);
     ctx.scale(-1, 1);
-    ctx.drawImage(img, -drawW * 0.5, sy - drawH * spec.anchorY, drawW, drawH);
+    ctx.drawImage(img, -drawW * 0.5, sy - drawH * anchorY, drawW, drawH);
   } else {
-    ctx.drawImage(img, sx - drawW * 0.5, sy - drawH * spec.anchorY, drawW, drawH);
+    ctx.drawImage(img, sx - drawW * 0.5, sy - drawH * anchorY, drawW, drawH);
   }
   ctx.restore();
   return true;
@@ -2905,35 +3155,32 @@ function drawMilitaryPropSprite(ctx, sx, sy, w, h, propKey, gx = 0, gy = 0) {
 function resolveMilitaryPropKey(tileType, isForestMission, gx, gy) {
   const hVal = cellHash(gx, gy, 19);
   const isCampOrUrban = !isForestMission || (gx >= 24 && gy <= 12);
-  const isLandingZone = isForestMission && gx >= 29 && gy >= 19;
 
-  // Tile 3 -> Árvores altas (pinheiro e árvore frondosa) nas zonas florestais
+  // Tile 3 -> Pinheiro (prop_pine / sheet2-objects) nas zonas de floresta; estruturas no acampamento
   if (tileType === 3) {
-    if (!isCampOrUrban) {
-      return (hVal % 2 === 0) ? "pine" : "tree";
+    if (isForestMission && !isCampOrUrban) return "pine";
+    if (!isCampOrUrban) return "pine";
+    if (ozAtlasSystem.objects.jsonLoaded && ozAtlasSystem.objects.imageReady) {
+      return resolveObjectAtlasSprite("structure") ? "structure" : null;
     }
     return null;
   }
 
-  // Tile 2 -> Cobertura alta: rochedo alto na ravina, destroços na zona de impacto, ou rocha/tronco
+  // Tile 2 -> Rocha (prop_rock) ou Tronco caído (prop_log)
   if (tileType === 2) {
-    if (isLandingZone && (hVal % 3 === 0)) return "wreckage";
-    if (gx <= 11 && gy >= 10 && gy <= 21) return (hVal % 2 === 0) ? "rockHigh" : "rockLow";
-    return (hVal % 2 === 0) ? "rockHigh" : "log";
+    if (gx <= 11 && gy >= 12 && gy <= 21) return "rock";
+    if (gx >= 29 && gy >= 19 && resolveObjectAtlasSprite("alienPod")) return "alienPod";
+    return (hVal % 2 === 0) ? "rock" : "log";
   }
 
-  // Tile 4 -> Caixas de suprimentos ou destroços militares
+  // Tile 4 -> Caixas militares (prop_crates)
   if (tileType === 4) {
-    if (isLandingZone && (hVal % 3 === 0)) return "wreckage";
     return "crates";
   }
 
-  // Tile 1 -> Cobertura baixa: sacos de areia no acampamento/clareira, tronco caído ou rocha baixa na floresta
+  // Tile 1 -> Cobertura baixa: tronco caído na floresta ou caixas militares
   if (tileType === 1) {
-    if (isCampOrUrban || (gx >= 12 && gx <= 28 && gy >= 11 && gy <= 24 && (hVal % 2 === 0))) {
-      return "sandbags";
-    }
-    return (hVal % 2 === 0) ? "log" : "rockLow";
+    return (isForestMission && hVal % 2 === 0) ? "log" : "crates";
   }
 
   return null;
@@ -3929,7 +4176,7 @@ function ensureIsoCanvasStage(gridEl) {
         const pInfo = getPinchInfo();
         if (pInfo && pinchStartDist > 4) {
           const factor = pInfo.dist / pinchStartDist;
-          const targetZoom = Math.max(0.22, Math.min(3.6, Number((pinchStartZoom * factor).toFixed(2))));
+          const targetZoom = Math.max(0.22, Math.min(2.8, Number((pinchStartZoom * factor).toFixed(2))));
           const panDeltaX = pInfo.midX - pinchLastMidX;
           const panDeltaY = pInfo.midY - pinchLastMidY;
           pinchLastMidX = pInfo.midX;
@@ -4203,7 +4450,6 @@ function _renderBattleInner(b) {
             <div id="oz-xcom-cam-controls" style="display:flex;align-items:center;gap:3px;margin-top:4px;flex-wrap:wrap;">
               <button type="button" id="iso-zoom-out" style="background:rgba(15,23,42,0.92);color:#e2e8f0;border:1px solid rgba(148,163,184,0.36);border-radius:4px;padding:2px 6px;font-size:0.64rem;font-weight:700;cursor:pointer;">−</button>
               <button type="button" id="iso-zoom-reset" title="Mostrar mapa completo 40x30" style="background:rgba(15,23,42,0.92);color:#4ef2a1;border:1px solid rgba(78,242,161,0.38);border-radius:4px;padding:2px 5px;font-size:0.6rem;font-weight:700;cursor:pointer;">MAPA</button>
-              <button type="button" id="iso-toggle-props" title="Mostrar ou ocultar árvores e objetos para testar tiles" style="background:rgba(15,23,42,0.92);color:#fbbf24;border:1px solid rgba(251,191,36,0.42);border-radius:4px;padding:2px 5px;font-size:0.6rem;font-weight:700;cursor:pointer;">OBJ: OFF</button>
               <button type="button" id="iso-zoom-in" style="background:rgba(15,23,42,0.92);color:#e2e8f0;border:1px solid rgba(148,163,184,0.36);border-radius:4px;padding:2px 6px;font-size:0.64rem;font-weight:700;cursor:pointer;">+</button>
               <button type="button" id="iso-pan-left" style="background:rgba(15,23,42,0.92);color:#cbd5e1;border:1px solid rgba(148,163,184,0.28);border-radius:4px;padding:2px 5px;font-size:0.6rem;cursor:pointer;">◀</button>
               <button type="button" id="iso-pan-up" style="background:rgba(15,23,42,0.92);color:#cbd5e1;border:1px solid rgba(148,163,184,0.28);border-radius:4px;padding:2px 5px;font-size:0.6rem;cursor:pointer;">▲</button>
@@ -4230,15 +4476,6 @@ function _renderBattleInner(b) {
       if (zoomOutBtn) zoomOutBtn.addEventListener("click", (ev) => { ev.stopPropagation(); setBattleZoom(-0.22); });
       if (zoomInBtn) zoomInBtn.addEventListener("click", (ev) => { ev.stopPropagation(); setBattleZoom(0.22); });
       if (zoomResetBtn) zoomResetBtn.addEventListener("click", (ev) => { ev.stopPropagation(); resetBattleView(); });
-      const togglePropsBtn = topHud.querySelector("#iso-toggle-props");
-      if (togglePropsBtn) {
-        togglePropsBtn.addEventListener("click", (ev) => {
-          ev.stopPropagation();
-          b.hideMapProps = !b.hideMapProps;
-          addBattleLog(b.hideMapProps ? "Árvores e objetos ocultos (modo teste de tiles)." : "Árvores e objetos visíveis no mapa.");
-          renderBattle();
-        });
-      }
 
       const nudgePan = (dx, dy) => {
         const m = canvas ? getIsoMetrics(canvas, true) : null;
@@ -4269,22 +4506,23 @@ function _renderBattleInner(b) {
     const camControlsEl = document.getElementById("oz-xcom-cam-controls");
     const collapseBtnEl = document.getElementById("oz-top-collapse-btn");
 
-    const totalHdAssets = Object.keys(groundTileAssets.images).length;
+    const tReady = ozAtlasSystem.terrain.jsonLoaded && ozAtlasSystem.terrain.imageReady;
+    const oReady = ozAtlasSystem.objects.jsonLoaded && ozAtlasSystem.objects.imageReady;
+    const tCount = ozAtlasSystem.terrain.orderedFrames.length;
+    const oCount = ozAtlasSystem.objects.orderedFrames.length;
     const loadedHdAssets = Object.values(groundTileAssets.loaded).filter(Boolean).length;
-    const failedHdCount = groundTileAssets.failed.length;
-    const hdStatusTag = failedHdCount > 0
-      ? ` · HD ${loadedHdAssets}/${totalHdAssets} (falta: ${groundTileAssets.failed[0].split("/").pop()})`
-      : (totalHdAssets > 0 ? ` · HD ${loadedHdAssets}/${totalHdAssets}` : "");
+    let hdStatusTag = "";
+    if (tReady || oReady) {
+      hdStatusTag = ` · ATLAS L01 [T:${tReady ? tCount + "f" : "OFF"} · O:${oReady ? oCount + "f" : "OFF"}]`;
+    } else if (ozAtlasSystem.terrain.jsonLoaded || ozAtlasSystem.objects.jsonLoaded) {
+      const missingImg = !ozAtlasSystem.terrain.imageReady ? "sheet1-terrain.png" : "sheet2-objects.png";
+      hdStatusTag = ` · ATLAS JSON OK (falta ${missingImg})`;
+    } else if (loadedHdAssets > 0) {
+      hdStatusTag = ` · TILES HD (${loadedHdAssets})`;
+    }
     if (hudTitleEl) hudTitleEl.textContent = `${formatMissionNumber(b.mission.number)}. ${b.mission.title.toUpperCase()}`;
     if (hudSubEl) hudSubEl.textContent = (isCollapsed ? `OBJ: ${b.mission.objective}` : `OBJETIVO: ${b.mission.objective}`) + hdStatusTag;
     if (hudZoomEl) hudZoomEl.textContent = "MAPA";
-    const togglePropsHudEl = document.getElementById("iso-toggle-props");
-    if (togglePropsHudEl) {
-      const hidden = Boolean(b.hideMapProps);
-      togglePropsHudEl.textContent = hidden ? "OBJ: OFF" : "OBJ: ON";
-      togglePropsHudEl.style.color = hidden ? "#fbbf24" : "#4ef2a1";
-      togglePropsHudEl.style.borderColor = hidden ? "rgba(251,191,36,0.45)" : "rgba(78,242,161,0.45)";
-    }
     if (turnPillEl) {
       turnPillEl.textContent = opStatus;
       turnPillEl.classList.toggle("enemy-phase", b.phase !== "player");
@@ -4769,7 +5007,7 @@ function handleCellClick(x, y) {
     return;
   }
 
-  if (selUnit && selUnit.ap >= 1 && (b.hideMapProps || b.grid[y][x] !== 3)) {
+  if (selUnit && selUnit.ap >= 1 && b.grid[y][x] !== 3) {
     const dist = Math.abs(selUnit.x - x) + Math.abs(selUnit.y - y);
     const maxStep = getUnitMoveRange(selUnit);
     if (dist > 0 && dist <= maxStep) {
@@ -5816,11 +6054,12 @@ function drawPhase4DynamicAmbientAndParticles(ctx, battle, m) {
     ctx.restore();
   }
 
-  // Nevoeiro atmosférico mínimo para preservar a nitidez e contraste dos tiles HD
-  if (atm.fogAlpha > 0 && !battle.hideMapProps) {
+  // Nevoeiro atmosférico subtil e contraste de iluminação
+  if (atm.fogAlpha > 0) {
     const fogGrad = ctx.createLinearGradient(0, 0, 0, m.h);
-    fogGrad.addColorStop(0, `rgba(148, 163, 184, ${(atm.fogAlpha * 0.20).toFixed(3)})`);
-    fogGrad.addColorStop(1, "rgba(15, 23, 42, 0.06)");
+    fogGrad.addColorStop(0, `rgba(148, 163, 184, ${(atm.fogAlpha * 0.45).toFixed(3)})`);
+    fogGrad.addColorStop(0.55, `rgba(148, 163, 184, ${(atm.fogAlpha * 0.22).toFixed(3)})`);
+    fogGrad.addColorStop(1, "rgba(15, 23, 42, 0.14)");
     ctx.fillStyle = fogGrad;
     ctx.fillRect(0, 0, m.w, m.h);
   }
@@ -5877,7 +6116,7 @@ if (__ozOrigRenderBattleInner) {
     const shake = getCameraShakeOffset(b);
     const m = getIsoMetrics(canvas);
     clampBattlePan(b, m);
-    const dpr = Math.min(3.5, Math.max(1, window.devicePixelRatio || 1));
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
     const rw = Math.round(m.w);
     const rh = Math.round(m.h);
     const targetW = Math.round(rw * dpr);
@@ -5887,8 +6126,6 @@ if (__ozOrigRenderBattleInner) {
       canvas.height = targetH;
     }
     const ctx = canvas.getContext("2d");
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
 
     ctx.save();
     ctx.scale(dpr, dpr);
@@ -5935,7 +6172,7 @@ if (__ozOrigRenderBattleInner) {
           !unitHere &&
           !enemyHere &&
           !hostageHere &&
-          (b.hideMapProps || tileType !== 3) &&
+          tileType !== 3 &&
           distFromSel > 0 &&
           distFromSel <= maxMoveRange;
 
@@ -6010,7 +6247,7 @@ if (__ozOrigRenderBattleInner) {
         const unitHere = b.units.find((u) => u.x === gx && u.y === gy && u.hp > 0);
         const enemyHere = b.enemies.find((e) => e.x === gx && e.y === gy && e.hp > 0);
 
-        if (!b.hideMapProps && (tileType === 1 || tileType === 2 || tileType === 3 || tileType === 4)) {
+        if (tileType === 1 || tileType === 2 || tileType === 3 || tileType === 4) {
           drawIsoCoverBlock(ctx, sx, sy, shakenM.tileW, shakenM.tileH, shakenM.wallH, tileType, isForestMission, gx, gy);
         }
 
