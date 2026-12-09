@@ -1823,6 +1823,7 @@ function startMission(mission, missionIndex = 0) {
     turn: 1,
     phase: "player",
     mode: "normal",
+    hideMapProps: true, // Modo teste de tiles: oculta árvores e objetos por defeito (alternável no botão OBJ)
     camera: { x: 0, y: 0 },
     zoom: 1.0,
     targetZoom: 1.0,
@@ -2044,7 +2045,7 @@ function addBattleLog(msg) {
 
 function getBattleZoom(battle) {
   if (!battle || typeof battle.zoom !== "number" || Number.isNaN(battle.zoom)) return 1.0;
-  return Math.max(0.22, Math.min(2.8, battle.zoom));
+  return Math.max(0.22, Math.min(3.6, battle.zoom));
 }
 
 function clampBattlePan(battle, m) {
@@ -2082,7 +2083,7 @@ function setBattleZoom(deltaOrFactor, anchorPx = null, anchorPy = null) {
   let nextZoom = typeof deltaOrFactor === "number" && deltaOrFactor < 0.25 && deltaOrFactor > -0.25
     ? oldZoom + deltaOrFactor
     : deltaOrFactor;
-  nextZoom = Math.max(0.22, Math.min(2.8, Number(nextZoom.toFixed(2))));
+  nextZoom = Math.max(0.22, Math.min(3.6, Number(nextZoom.toFixed(2))));
   if (nextZoom === oldZoom) return;
 
   b.targetZoom = nextZoom;
@@ -2563,9 +2564,18 @@ function getBaseZoneCategory(battle, gx, gy, surfaceType) {
 
   const mIdx = battle ? battle.missionIndex : 0;
   if (mIdx === 0) {
-    const coarse = cellHash(Math.floor(gx / 3), Math.floor(gy / 3), 917) % 100;
-    const detail = cellHash(gx, gy, 919) % 100;
-    const patch = coarse * 0.72 + detail * 0.28;
+    // Interpolação bilinear suave em blocos 4x4 para evitar ilhas isoladas de 1 tile
+    const bx = Math.floor(gx / 4);
+    const by = Math.floor(gy / 4);
+    const fx = (gx % 4) / 4;
+    const fy = (gy % 4) / 4;
+    const h00 = cellHash(bx, by, 917) % 100;
+    const h10 = cellHash(bx + 1, by, 917) % 100;
+    const h01 = cellHash(bx, by + 1, 917) % 100;
+    const h11 = cellHash(bx + 1, by + 1, 917) % 100;
+    const top = h00 * (1 - fx) + h10 * fx;
+    const bot = h01 * (1 - fx) + h11 * fx;
+    const patch = top * (1 - fy) + bot * fy;
 
     // Setor C — Ravina rochosa (W)
     if (s === "rock_ridge") {
@@ -2724,15 +2734,18 @@ function drawClippedGroundTile(ctx, sx, sy, w, h, fallbackColor, tileCandidates,
     return false;
   }
 
-  const drawW = w + 1.2;
-  const drawH = h + 0.6;
+  // Sobreposição mínima de 1.35px elimina fendas sub-pixel entre losangos sem desfocar as bordas
+  const drawW = w + 1.35;
+  const drawH = h + 0.68;
   const isDirectionalTrans = tilePath.includes("trans_") || tilePath.includes("transicao_") || tilePath.includes("falesia") || tilePath.includes("rampa");
   const mirrorX = !isDirectionalTrans && ((cellHash(gx, gy, 79) & 1) === 1);
 
   const srcW = img.naturalWidth;
   const srcH = img.naturalHeight;
-  const drawFullH = drawW * (srcH / Math.max(1, srcW));
-  const topY = sy - drawH * 0.5;
+  const aspect = srcH / Math.max(1, srcW);
+  const drawFullH = drawW * aspect;
+  // Se o sprite for mais alto que 2:1 (ex: falésia/rampa), ancora pela base inferior do losango; caso contrário centra no losango
+  const topY = aspect > 0.62 ? (sy + drawH * 0.5 - drawFullH) : (sy - drawFullH * 0.5);
 
   ctx.save();
   if (mirrorX) {
@@ -2836,11 +2849,7 @@ function drawIsoTerrainColumn(ctx, sx, sy, w, h, elev, surfaceType, gx, gy, canM
     }
   }
 
-  // Perspetiva atmosférica e iluminação direcional suave do topo-esquerdo para baixo-direito
-  const lightAlpha = Math.max(0, 0.03 - (gx + gy) * 0.0012);
-  if (lightAlpha > 0) {
-    drawIsoDiamond(ctx, sx, sy, w + 1.4, h + 1.0, `rgba(226, 240, 255, ${lightAlpha.toFixed(4)})`, null, 0);
-  }
+  // Mantém a textura HD limpa sem véu esbranquiçado por cima
 
   // Fumo tático
   if (smokeHere) {
@@ -3920,7 +3929,7 @@ function ensureIsoCanvasStage(gridEl) {
         const pInfo = getPinchInfo();
         if (pInfo && pinchStartDist > 4) {
           const factor = pInfo.dist / pinchStartDist;
-          const targetZoom = Math.max(0.22, Math.min(2.8, Number((pinchStartZoom * factor).toFixed(2))));
+          const targetZoom = Math.max(0.22, Math.min(3.6, Number((pinchStartZoom * factor).toFixed(2))));
           const panDeltaX = pInfo.midX - pinchLastMidX;
           const panDeltaY = pInfo.midY - pinchLastMidY;
           pinchLastMidX = pInfo.midX;
@@ -4194,6 +4203,7 @@ function _renderBattleInner(b) {
             <div id="oz-xcom-cam-controls" style="display:flex;align-items:center;gap:3px;margin-top:4px;flex-wrap:wrap;">
               <button type="button" id="iso-zoom-out" style="background:rgba(15,23,42,0.92);color:#e2e8f0;border:1px solid rgba(148,163,184,0.36);border-radius:4px;padding:2px 6px;font-size:0.64rem;font-weight:700;cursor:pointer;">−</button>
               <button type="button" id="iso-zoom-reset" title="Mostrar mapa completo 40x30" style="background:rgba(15,23,42,0.92);color:#4ef2a1;border:1px solid rgba(78,242,161,0.38);border-radius:4px;padding:2px 5px;font-size:0.6rem;font-weight:700;cursor:pointer;">MAPA</button>
+              <button type="button" id="iso-toggle-props" title="Mostrar ou ocultar árvores e objetos para testar tiles" style="background:rgba(15,23,42,0.92);color:#fbbf24;border:1px solid rgba(251,191,36,0.42);border-radius:4px;padding:2px 5px;font-size:0.6rem;font-weight:700;cursor:pointer;">OBJ: OFF</button>
               <button type="button" id="iso-zoom-in" style="background:rgba(15,23,42,0.92);color:#e2e8f0;border:1px solid rgba(148,163,184,0.36);border-radius:4px;padding:2px 6px;font-size:0.64rem;font-weight:700;cursor:pointer;">+</button>
               <button type="button" id="iso-pan-left" style="background:rgba(15,23,42,0.92);color:#cbd5e1;border:1px solid rgba(148,163,184,0.28);border-radius:4px;padding:2px 5px;font-size:0.6rem;cursor:pointer;">◀</button>
               <button type="button" id="iso-pan-up" style="background:rgba(15,23,42,0.92);color:#cbd5e1;border:1px solid rgba(148,163,184,0.28);border-radius:4px;padding:2px 5px;font-size:0.6rem;cursor:pointer;">▲</button>
@@ -4220,6 +4230,15 @@ function _renderBattleInner(b) {
       if (zoomOutBtn) zoomOutBtn.addEventListener("click", (ev) => { ev.stopPropagation(); setBattleZoom(-0.22); });
       if (zoomInBtn) zoomInBtn.addEventListener("click", (ev) => { ev.stopPropagation(); setBattleZoom(0.22); });
       if (zoomResetBtn) zoomResetBtn.addEventListener("click", (ev) => { ev.stopPropagation(); resetBattleView(); });
+      const togglePropsBtn = topHud.querySelector("#iso-toggle-props");
+      if (togglePropsBtn) {
+        togglePropsBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          b.hideMapProps = !b.hideMapProps;
+          addBattleLog(b.hideMapProps ? "Árvores e objetos ocultos (modo teste de tiles)." : "Árvores e objetos visíveis no mapa.");
+          renderBattle();
+        });
+      }
 
       const nudgePan = (dx, dy) => {
         const m = canvas ? getIsoMetrics(canvas, true) : null;
@@ -4259,6 +4278,13 @@ function _renderBattleInner(b) {
     if (hudTitleEl) hudTitleEl.textContent = `${formatMissionNumber(b.mission.number)}. ${b.mission.title.toUpperCase()}`;
     if (hudSubEl) hudSubEl.textContent = (isCollapsed ? `OBJ: ${b.mission.objective}` : `OBJETIVO: ${b.mission.objective}`) + hdStatusTag;
     if (hudZoomEl) hudZoomEl.textContent = "MAPA";
+    const togglePropsHudEl = document.getElementById("iso-toggle-props");
+    if (togglePropsHudEl) {
+      const hidden = Boolean(b.hideMapProps);
+      togglePropsHudEl.textContent = hidden ? "OBJ: OFF" : "OBJ: ON";
+      togglePropsHudEl.style.color = hidden ? "#fbbf24" : "#4ef2a1";
+      togglePropsHudEl.style.borderColor = hidden ? "rgba(251,191,36,0.45)" : "rgba(78,242,161,0.45)";
+    }
     if (turnPillEl) {
       turnPillEl.textContent = opStatus;
       turnPillEl.classList.toggle("enemy-phase", b.phase !== "player");
@@ -4743,7 +4769,7 @@ function handleCellClick(x, y) {
     return;
   }
 
-  if (selUnit && selUnit.ap >= 1 && b.grid[y][x] !== 3) {
+  if (selUnit && selUnit.ap >= 1 && (b.hideMapProps || b.grid[y][x] !== 3)) {
     const dist = Math.abs(selUnit.x - x) + Math.abs(selUnit.y - y);
     const maxStep = getUnitMoveRange(selUnit);
     if (dist > 0 && dist <= maxStep) {
@@ -5790,12 +5816,11 @@ function drawPhase4DynamicAmbientAndParticles(ctx, battle, m) {
     ctx.restore();
   }
 
-  // Nevoeiro atmosférico subtil e contraste de iluminação
-  if (atm.fogAlpha > 0) {
+  // Nevoeiro atmosférico mínimo para preservar a nitidez e contraste dos tiles HD
+  if (atm.fogAlpha > 0 && !battle.hideMapProps) {
     const fogGrad = ctx.createLinearGradient(0, 0, 0, m.h);
-    fogGrad.addColorStop(0, `rgba(148, 163, 184, ${(atm.fogAlpha * 0.45).toFixed(3)})`);
-    fogGrad.addColorStop(0.55, `rgba(148, 163, 184, ${(atm.fogAlpha * 0.22).toFixed(3)})`);
-    fogGrad.addColorStop(1, "rgba(15, 23, 42, 0.14)");
+    fogGrad.addColorStop(0, `rgba(148, 163, 184, ${(atm.fogAlpha * 0.20).toFixed(3)})`);
+    fogGrad.addColorStop(1, "rgba(15, 23, 42, 0.06)");
     ctx.fillStyle = fogGrad;
     ctx.fillRect(0, 0, m.w, m.h);
   }
@@ -5852,7 +5877,7 @@ if (__ozOrigRenderBattleInner) {
     const shake = getCameraShakeOffset(b);
     const m = getIsoMetrics(canvas);
     clampBattlePan(b, m);
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = Math.min(3.5, Math.max(1, window.devicePixelRatio || 1));
     const rw = Math.round(m.w);
     const rh = Math.round(m.h);
     const targetW = Math.round(rw * dpr);
@@ -5862,6 +5887,8 @@ if (__ozOrigRenderBattleInner) {
       canvas.height = targetH;
     }
     const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
 
     ctx.save();
     ctx.scale(dpr, dpr);
@@ -5908,7 +5935,7 @@ if (__ozOrigRenderBattleInner) {
           !unitHere &&
           !enemyHere &&
           !hostageHere &&
-          tileType !== 3 &&
+          (b.hideMapProps || tileType !== 3) &&
           distFromSel > 0 &&
           distFromSel <= maxMoveRange;
 
@@ -5983,7 +6010,7 @@ if (__ozOrigRenderBattleInner) {
         const unitHere = b.units.find((u) => u.x === gx && u.y === gy && u.hp > 0);
         const enemyHere = b.enemies.find((e) => e.x === gx && e.y === gy && e.hp > 0);
 
-        if (tileType === 1 || tileType === 2 || tileType === 3 || tileType === 4) {
+        if (!b.hideMapProps && (tileType === 1 || tileType === 2 || tileType === 3 || tileType === 4)) {
           drawIsoCoverBlock(ctx, sx, sy, shakenM.tileW, shakenM.tileH, shakenM.wallH, tileType, isForestMission, gx, gy);
         }
 
