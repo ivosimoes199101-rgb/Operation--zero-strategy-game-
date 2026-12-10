@@ -1535,11 +1535,362 @@ const GRID_W = 40;
 const GRID_H = 30;
 // O mapa inteiro é a unidade de enquadramento; o zoom define apenas o detalhe visível.
 
+// ===========================================================================
+// ARQUITETURA TÁTICA V2 — MAPA 40x30 COM SETORES A-F, COTAS (z), RAMPAS E ESCARPAS
+// ===========================================================================
+
+const ISO_CALIB_STORAGE_KEY = "opzero_iso_config_v2";
+
+const DEFAULT_ISO_CONFIG = {
+  originX: 0,      // Deslocamento adicional calibrável (px) sobre baseOriginX
+  originY: 0,      // Deslocamento adicional calibrável (px) sobre baseOriginY
+  tileScaleX: 1.0, // Fator de escala horizontal do losango (calibrável)
+  tileScaleY: 1.0, // Fator de escala vertical do losango (calibrável)
+  zStepScale: 1.0, // Fator de escala da altura Z em píxeis (calibrável)
+  bgScale: 1.0,    // Escala da imagem completa da Folha 1
+  bgOffsetX: 0,    // Ajuste fino X da imagem da Folha 1
+  bgOffsetY: 0,    // Ajuste fino Y da imagem da Folha 1
+  bgMode: "auto"   // "auto" | "image" | "procedural"
+};
+
+function loadIsoConfig() {
+  try {
+    const raw = localStorage.getItem(ISO_CALIB_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_ISO_CONFIG };
+    return { ...DEFAULT_ISO_CONFIG, ...JSON.parse(raw) };
+  } catch (_) {
+    return { ...DEFAULT_ISO_CONFIG };
+  }
+}
+
+let ISO_CONFIG = loadIsoConfig();
+
+function saveIsoConfig() {
+  try {
+    localStorage.setItem(ISO_CALIB_STORAGE_KEY, JSON.stringify(ISO_CONFIG));
+  } catch (_) {}
+}
+
+const SHEET1_FULLMAP_CANDIDATES = [
+  "assets/maps/level01/folha1_terreno_v2.png",
+  "assets/maps/level01/folha1_terreno_v2.jpg",
+  "assets/maps/level01/sheet1-terrain-full.png",
+  "assets/maps/level01/sheet1-terrain-full.jpg",
+  "folha1_terreno_v2.png",
+  "folha1_terreno_v2.jpg"
+];
+
+const ozSheet1FullMap = {
+  image: null,
+  loaded: false,
+  src: "",
+  initialized: false
+};
+
+function initSheet1FullMapAsset() {
+  if (ozSheet1FullMap.initialized) return;
+  ozSheet1FullMap.initialized = true;
+  let attempt = 0;
+  const img = new Image();
+  ozSheet1FullMap.image = img;
+
+  const tryNext = () => {
+    if (attempt >= SHEET1_FULLMAP_CANDIDATES.length) {
+      ozSheet1FullMap.loaded = false;
+      return;
+    }
+    const url = SHEET1_FULLMAP_CANDIDATES[attempt++];
+    ozSheet1FullMap.src = url;
+    img.src = url;
+  };
+
+  img.onload = () => {
+    ozSheet1FullMap.loaded = true;
+    if (typeof scheduleGroundTileRedraw === "function") scheduleGroundTileRedraw();
+  };
+  img.onerror = tryNext;
+  tryNext();
+}
+
+const SECTOR_LABELS_V2 = {
+  INSERT: "INSERÇÃO MILITAR",
+  A: "SETOR A · FLORESTA NORTE",
+  B: "SETOR B · ACAMPAMENTO",
+  C: "SETOR C · RAVINA",
+  D: "SETOR D · CLAREIRA CENTRAL",
+  E: "SETOR E · FLORESTA SUL",
+  F: "SETOR F · IMPACTO ALIENÍGENA"
+};
+
+function createMissionTerrainMeta(missionIndex, grid, elevation) {
+  const meta = Array.from({ length: GRID_H }, (_, y) =>
+    Array.from({ length: GRID_W }, (_, x) => ({
+      sector: "D",
+      sectorName: SECTOR_LABELS_V2.D,
+      z: elevation && elevation[y] ? (elevation[y][x] || 0) : 0,
+      terrain: "grass",
+      ramp: false,
+      cliff: false,
+      blocksLOS: Boolean(grid && grid[y] && grid[y][x] === 3)
+    }))
+  );
+
+  if (missionIndex !== 0) {
+    for (let y = 0; y < GRID_H; y++) {
+      for (let x = 0; x < GRID_W; x++) {
+        const z = elevation[y][x] || 0;
+        const t = grid[y][x];
+        meta[y][x] = {
+          sector: x < 13 ? "A" : x < 27 ? "D" : "F",
+          sectorName: x < 13 ? "FLANCO OESTE" : x < 27 ? "SETOR CENTRAL" : "OBJETIVO LESTE",
+          z,
+          terrain: (y === 5 || y === 6) ? "road" : "dirt",
+          ramp: z === 1,
+          cliff: false,
+          blocksLOS: t === 3
+        };
+      }
+    }
+    return meta;
+  }
+
+  for (let y = 0; y < GRID_H; y++) {
+    for (let x = 0; x < GRID_W; x++) {
+      const z = elevation[y][x] || 0;
+      const t = grid[y][x];
+      let sector = "D";
+      let terrain = "grass";
+
+      if (x >= 1 && x <= 9 && y >= 22 && y <= 28) {
+        sector = "INSERT";
+        terrain = (x >= 3 && x <= 7 && y >= 24 && y <= 27) ? "helipad" : "dirt";
+      } else if (x <= 10 && y >= 10 && y <= 21) {
+        sector = "C";
+        terrain = z <= -2 ? "ravine" : "dirt";
+      } else if (x <= 23 && y <= 9) {
+        sector = "A";
+        terrain = "grass";
+      } else if (x >= 24 && y <= 10) {
+        sector = "B";
+        terrain = "dirt";
+      } else if (x >= 29 && y >= 15) {
+        sector = "F";
+        terrain = z <= -2 ? "crater" : z === -1 ? "alien" : "dirt";
+      } else if (y >= 20) {
+        sector = "E";
+        terrain = z < 0 ? "mud" : "grass";
+      } else {
+        sector = "D";
+        terrain = z < 0 ? "crater" : "dirt";
+      }
+
+      meta[y][x] = {
+        sector,
+        sectorName: SECTOR_LABELS_V2[sector] || sector,
+        z,
+        terrain,
+        ramp: false,
+        cliff: false,
+        blocksLOS: t === 3
+      };
+    }
+  }
+
+  // Ponte da Ravina (Setor C -> Setor D)
+  for (let x = 2; x <= 7; x++) {
+    meta[16][x].terrain = "bridge";
+    meta[16][x].ramp = true;
+    meta[16][x].cliff = false;
+  }
+
+  // Estrada Central & Trilhos Interligados
+  for (let x = 8; x <= 31; x++) {
+    if (grid[15][x] === 0) meta[15][x].terrain = "road";
+    if (grid[16][x] === 0) meta[16][x].terrain = "road";
+  }
+  for (let x = 8; x <= 23; x++) {
+    if (grid[6][x] === 0) meta[6][x].terrain = "road";
+    if (grid[7][x] === 0) meta[7][x].terrain = "road";
+  }
+  for (let x = 10; x <= 32; x++) {
+    if (grid[23][x] === 0) meta[23][x].terrain = "road";
+    if (grid[24][x] === 0) meta[24][x].terrain = "road";
+  }
+
+  // Rampas de transição de cota (z)
+  const rampCoords = [
+    // Saída do Heliporto (INSERT z+1 -> z0)
+    [6, 22], [6, 21], [7, 21], [7, 20],
+    [9, 23], [9, 24], [10, 23], [10, 24],
+    // Ravina Norte -> Floresta Norte (z0 -> z+1 -> z+2)
+    [6, 10], [6, 9], [6, 8], [7, 8], [8, 7],
+    // Floresta Norte -> Clareira Central (z+1 -> z0)
+    [15, 8], [15, 9], [15, 10], [15, 11],
+    // Floresta Norte -> Acampamento B (z+1 -> z+2)
+    [22, 6], [23, 6], [24, 6], [22, 7], [23, 7], [24, 7],
+    // Rampa escavada do Acampamento B -> Clareira D (z+2 -> z+1 -> z0)
+    [24, 10], [24, 11], [24, 12], [24, 13],
+    // Descida Leste do Acampamento B -> Setor F (z+2 -> z+1 -> z0)
+    [34, 9], [34, 10], [34, 11], [34, 12],
+    // Bordas transitáveis das crateras (D e F)
+    [15, 14], [17, 14], [16, 13], [16, 15],
+    [21, 13], [23, 13], [22, 12], [22, 14],
+    [22, 17], [24, 17], [23, 16], [23, 18],
+    [31, 18], [32, 18], [33, 18], [34, 21], [34, 22]
+  ];
+  rampCoords.forEach(([rx, ry]) => {
+    if (ry >= 0 && ry < GRID_H && rx >= 0 && rx < GRID_W) {
+      meta[ry][rx].ramp = true;
+      meta[ry][rx].cliff = false;
+    }
+  });
+
+  // Escarpas verticais intransponíveis (cliff)
+  // 1. Escarpa sul do Acampamento Militar B sobre a Clareira D
+  for (let x = 25; x <= 37; x++) {
+    meta[10][x].cliff = true;
+    meta[10][x].ramp = false;
+  }
+  // 2. Paredes laterais profundas da Ravina C (exceto na ponte y=16)
+  for (let y = 11; y <= 20; y++) {
+    if (y === 16) continue;
+    meta[y][3].cliff = true;
+    meta[y][6].cliff = true;
+  }
+
+  return meta;
+}
+
+function getTileMeta(battle, gx, gy) {
+  const ix = Math.floor(gx);
+  const iy = Math.floor(gy);
+  if (!battle || Number.isNaN(ix) || Number.isNaN(iy) || iy < 0 || iy >= GRID_H || ix < 0 || ix >= GRID_W) {
+    return { sector: "D", sectorName: SECTOR_LABELS_V2.D, z: 0, terrain: "grass", ramp: false, cliff: false, blocksLOS: false };
+  }
+  if (battle.terrainMeta && battle.terrainMeta[iy] && battle.terrainMeta[iy][ix]) {
+    return battle.terrainMeta[iy][ix];
+  }
+  const z = getTileElevation(battle, ix, iy);
+  const t = battle.grid && battle.grid[iy] ? battle.grid[iy][ix] : 0;
+  return {
+    sector: "D",
+    sectorName: SECTOR_LABELS_V2.D,
+    z,
+    terrain: "grass",
+    ramp: false,
+    cliff: false,
+    blocksLOS: t === 3
+  };
+}
+
+function canStepBetweenCells(battle, x1, y1, x2, y2) {
+  if (!battle || !battle.grid) return false;
+  if (x2 < 0 || x2 >= GRID_W || y2 < 0 || y2 >= GRID_H) return false;
+  if (battle.grid[y2][x2] === 3) return false;
+
+  const fromMeta = getTileMeta(battle, x1, y1);
+  const toMeta = getTileMeta(battle, x2, y2);
+
+  if (toMeta.cliff && !toMeta.ramp) return false;
+
+  const dz = Math.abs((toMeta.z || 0) - (fromMeta.z || 0));
+  if (dz === 0) return true;
+  if (dz === 1) {
+    return Boolean(
+      fromMeta.ramp ||
+      toMeta.ramp ||
+      fromMeta.terrain === "crater" ||
+      toMeta.terrain === "crater" ||
+      fromMeta.terrain === "bridge" ||
+      toMeta.terrain === "bridge"
+    );
+  }
+  return false;
+}
+
+function getReachableTiles(battle, unit) {
+  const reachable = new Map();
+  if (!battle || !unit) return reachable;
+  const maxStep = getUnitMoveRange(unit);
+  if (maxStep <= 0) return reachable;
+
+  const occupied = new Set();
+  (battle.units || []).forEach((u) => { if (u.hp > 0 && u.id !== unit.id) occupied.add(`${u.x},${u.y}`); });
+  (battle.enemies || []).forEach((e) => { if (e.hp > 0) occupied.add(`${e.x},${e.y}`); });
+  (battle.hostages || []).forEach((h) => { if (!h.rescued) occupied.add(`${h.x},${h.y}`); });
+
+  const queue = [{ x: unit.x, y: unit.y, dist: 0 }];
+  const visited = new Map([[`${unit.x},${unit.y}`, 0]]);
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+  while (queue.length > 0) {
+    const cur = queue.shift();
+    if (cur.dist >= maxStep) continue;
+
+    for (const [dx, dy] of dirs) {
+      const nx = cur.x + dx;
+      const ny = cur.y + dy;
+      const key = `${nx},${ny}`;
+      if (nx < 0 || nx >= GRID_W || ny < 0 || ny >= GRID_H) continue;
+      if (occupied.has(key)) continue;
+      if (!canStepBetweenCells(battle, cur.x, cur.y, nx, ny)) continue;
+
+      const nextDist = cur.dist + 1;
+      const prevDist = visited.get(key);
+      if (prevDist === undefined || nextDist < prevDist) {
+        visited.set(key, nextDist);
+        reachable.set(key, nextDist);
+        queue.push({ x: nx, y: ny, dist: nextDist });
+      }
+    }
+  }
+  return reachable;
+}
+
+function hasLineOfSight3D(battle, ax, ay, tx, ty) {
+  if (!battle) return true;
+  if (ax === tx && ay === ty) return true;
+
+  const startMeta = getTileMeta(battle, ax, ay);
+  const endMeta = getTileMeta(battle, tx, ty);
+  const targetCover = getTileCoverAt(battle, tx, ty);
+
+  const eyeZ = (startMeta.z || 0) + 0.65;
+  const targetZ = (endMeta.z || 0) + (targetCover === 2 ? 0.22 : 0.45);
+
+  const steps = Math.max(Math.abs(tx - ax), Math.abs(ty - ay)) * 2;
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    const cx = Math.round(ax + (tx - ax) * t);
+    const cy = Math.round(ay + (ty - ay) * t);
+    if ((cx === ax && cy === ay) || (cx === tx && cy === ty)) continue;
+
+    const midMeta = getTileMeta(battle, cx, cy);
+    const rayZ = eyeZ + (targetZ - eyeZ) * t;
+    const tileType = battle.grid && battle.grid[cy] ? battle.grid[cy][cx] : 0;
+    const obstacleHeight = (tileType === 3 || midMeta.blocksLOS) ? 1.4 : (tileType === 2 ? 0.75 : 0);
+    const topZ = (midMeta.z || 0) + obstacleHeight;
+
+    if (topZ > rayZ + 0.15) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function getUnitSightRange(unit, battle) {
+  if (!unit) return 8;
+  const baseSight = unit.role === "Atirador de Elite" ? 13 : unit.role === "Reconhecimento" ? 11 : 9;
+  const z = getTileElevation(battle, unit.x, unit.y);
+  const highGroundBonus = z > 0 ? z * 2 : 0;
+  return baseSight + highGroundBonus;
+}
+
 function createMissionMap(missionIndex) {
   const grid = Array.from({ length: GRID_H }, () => Array(GRID_W).fill(0));
 
   if (missionIndex === 0) {
-    // MISSÃO 01 — Distribuição topológica fiel ao mapa tático de 6 setores (40x30)
+    // MISSÃO 01 — Distribuição topológica V2 fiel ao mapa tático de 6 setores (40x30)
     const inBounds = (x, y) => x >= 0 && x < GRID_W && y >= 0 && y < GRID_H;
     const put = (x, y, type) => { if (inBounds(x, y)) grid[y][x] = type; };
     const road = new Set();
@@ -1570,75 +1921,74 @@ function createMissionMap(missionIndex) {
       }
     };
 
-    // 1. ROTAS TÁTICAS (Contornam a clareira central e ligam os 6 setores)
-    // Saída do Heliporto (SW) para bifurcação oeste e sul
-    addPath(6, 26, 9, 22, 1);
-    // Rota Flanco Oeste: Ravina (Setor C) -> Floresta Norte (Setor A) -> Acampamento (Setor B)
-    addPath(9, 22, 6, 17, 1);
-    addPath(6, 17, 6, 10, 1);
-    addPath(6, 10, 13, 6, 1);
+    // 1. ROTAS TÁTICAS V2 (Interligam os 6 setores A-F + Inserção Militar)
+    // Saída do Heliporto (INSERT) para Oeste (Ponte da Ravina C) e Sul (Floresta Sul E)
+    addPath(6, 25, 6, 20, 1);
+    addPath(6, 20, 6, 16, 1);
+    // Ponte sobre a Ravina C (y=16, x=2..8) -> Entrada Oeste da Clareira D
+    addPath(2, 16, 12, 16, 0);
+    // Rota Norte Protegida: Ravina Norte -> Floresta Norte A -> Acampamento B
+    addPath(6, 15, 6, 8, 1);
+    addPath(6, 8, 13, 6, 1);
     addPath(13, 6, 23, 6, 1);
-    addPath(23, 6, 29, 6, 1);
-    // Rota Perímetro Norte da Clareira (liga Ravina ao Acampamento por cima da clareira)
-    addPath(9, 12, 16, 10, 1);
-    addPath(16, 10, 25, 9, 1);
-    addPath(25, 9, 30, 8, 1);
-    // Rota Flanco Sul: Floresta Sul (Setor E) -> Zona de Impacto (Setor F)
-    addPath(9, 22, 16, 24, 1);
-    addPath(16, 24, 24, 24, 1);
-    addPath(24, 24, 31, 24, 1);
-    addPath(31, 24, 35, 24, 1);
-    // Ligação Leste: Acampamento (Setor B) -> Zona Alienígena (Setor F)
-    addPath(33, 9, 34, 16, 1);
-    addPath(34, 16, 35, 22, 1);
-    // Acessos táticos diretos à Clareira Central (Setor D)
-    addPath(11, 16, 15, 15, 0);
-    addPath(26, 15, 31, 15, 0);
+    addPath(23, 6, 30, 6, 1);
+    // Rampa Norte para Clareira D (x=15, y=7..12)
+    addPath(15, 7, 15, 12, 0);
+    // Rampa Escavada do Acampamento B -> Clareira D (x=24, y=7..14)
+    addPath(24, 7, 24, 14, 0);
+    // Estrada Central pela Clareira D -> Entrada do Setor F
+    addPath(11, 15, 31, 16, 1);
+    // Rota Sul de Flanqueamento: Inserção -> Floresta Sul E -> Setor F
+    addPath(8, 24, 16, 23, 1);
+    addPath(16, 23, 25, 23, 1);
+    addPath(25, 23, 33, 23, 1);
+    // Ligações Transversais Floresta Sul E <-> Clareira D
+    addPath(14, 17, 14, 23, 0);
+    addPath(21, 17, 21, 23, 0);
+    // Descida Leste: Acampamento B -> Setor F
+    addPath(34, 7, 34, 16, 0);
 
-    // 2. SETOR A — Floresta Norte (NW: x 0..22, y 0..9): Densidade alta de árvores e rochas
-    scatterOrganic(0, 0, 22, 9, 3, 46, 11);
+    // 2. SETOR A — Floresta Norte (NW: x 0..22, y 0..9): Densidade alta de pinheiros e rochas
+    scatterOrganic(0, 0, 22, 9, 3, 44, 11);
     scatterOrganic(1, 1, 21, 9, 2, 22, 23);
 
     // 3. SETOR B — Acampamento Militar Abandonado (NE: x 24..39, y 0..10)
-    // Barricadas/Sacos de areia (1), caixotes militares (4) e estruturas (2/3) nas margens
     [
-      [25, 2, 3], [27, 2, 3], [31, 2, 3], [34, 2, 3], [37, 3, 3],
+      [25, 2, 3], [27, 2, 3], [31, 2, 3], [35, 2, 3], [37, 3, 3],
       [25, 4, 4], [26, 4, 1], [35, 4, 4], [36, 5, 2],
       [26, 8, 1], [27, 8, 1], [31, 8, 1], [32, 8, 4], [36, 8, 2],
       [28, 4, 4], [33, 5, 1], [37, 6, 4]
     ].forEach(([x, y, t]) => { if (!isRoad(x, y)) put(x, y, t); });
 
-    // 4. SETOR C — Ravina Florestal (W: x 0..10, y 10..21): Rochedos e troncos caídos
-    scatterOrganic(0, 10, 10, 21, 2, 38, 37);
-    scatterOrganic(0, 10, 8, 21, 3, 28, 41);
+    // 4. SETOR C — Ravina Florestal (W: x 0..10, y 10..21): Rochedos e troncos nas margens
+    scatterOrganic(0, 10, 2, 21, 2, 42, 37);
+    scatterOrganic(7, 10, 10, 21, 2, 34, 41);
 
-    // 5. SETOR D — Clareira Central (Centro: x 12..27, y 11..19)
-    // Zona ampla e aberta para travessia rápida mas perigosa, apenas com destroços pontuais
+    // 5. SETOR D — Clareira Central (Centro: x 11..27, y 11..19)
     [
       [14, 12, 1], [18, 11, 2], [23, 12, 1],
       [15, 18, 1], [21, 18, 2], [25, 17, 1],
       [19, 14, 1]
     ].forEach(([x, y, t]) => { if (!isRoad(x, y)) put(x, y, t); });
 
-    // 6. SETOR E — Floresta Sul (S: x 11..28, y 20..29): Rota longa e bem coberta
-    scatterOrganic(11, 20, 28, 29, 3, 44, 53);
-    scatterOrganic(11, 20, 28, 29, 2, 20, 59);
+    // 6. SETOR E — Floresta Sul (S: x 10..28, y 20..29)
+    scatterOrganic(10, 20, 28, 29, 3, 42, 53);
+    scatterOrganic(10, 20, 28, 29, 2, 20, 59);
 
-    // 7. SETOR F — Zona de Aterragem Alienígena (SE: x 29..39, y 19..29)
+    // 7. SETOR F — Local de Impacto Alienígena (SE: x 29..39, y 17..29)
     [
-      [30, 20, 2], [32, 20, 4], [36, 20, 2], [38, 21, 4],
-      [30, 22, 1], [33, 22, 4], [37, 22, 2],
-      [31, 26, 2], [34, 27, 4], [37, 27, 2], [38, 25, 4]
+      [30, 15, 2], [32, 15, 4], [37, 15, 2], [38, 21, 4],
+      [30, 22, 1], [31, 25, 4], [37, 22, 2],
+      [31, 27, 2], [35, 27, 4], [37, 27, 2], [38, 25, 4]
     ].forEach(([x, y, t]) => { if (!isRoad(x, y)) put(x, y, t); });
 
-    // 8. INSERÇÃO MILITAR / HELIPORTO (SW: x 1..9, y 23..29)
-    for (let y = 23; y <= 29; y++) {
+    // 8. INSERÇÃO MILITAR / HELIPORTO (SW: x 1..9, y 22..28)
+    for (let y = 22; y <= 28; y++) {
       for (let x = 1; x <= 9; x++) put(x, y, 0);
     }
-    // Contentores e caixas a delimitar o heliporto (como na imagem de referência)
     [
-      [1, 23, 4], [2, 23, 4], [3, 23, 4], [8, 23, 4], [9, 24, 4],
-      [1, 28, 4], [1, 29, 4], [8, 29, 4], [9, 28, 2]
+      [1, 22, 4], [2, 22, 4], [3, 22, 4], [8, 22, 4], [9, 22, 4],
+      [1, 28, 4], [2, 28, 4], [8, 28, 4], [9, 27, 2]
     ].forEach(([x, y, t]) => put(x, y, t));
 
     // Garantir que todas as rotas principais e posições críticas estão livres
@@ -1649,9 +1999,9 @@ function createMissionMap(missionIndex) {
 
     // Spawn da equipa, patrulhas inimigas e reféns [SOS] sempre desimpedidos
     [
-      [4, 26], [5, 26], [4, 27], [6, 27], [7, 26],
-      [13, 6], [29, 6], [7, 17], [20, 15], [24, 25], [36, 24],
-      [18, 14], [27, 23]
+      [4, 25], [5, 25], [4, 26], [6, 26], [7, 25],
+      [13, 6], [29, 6], [7, 16], [20, 15], [24, 23], [35, 22],
+      [17, 14], [27, 23]
     ].forEach(([x, y]) => put(x, y, 0));
 
     return grid;
@@ -1669,14 +2019,67 @@ function createMissionMap(missionIndex) {
 function createMissionElevation(missionIndex, grid) {
   const elev = Array.from({ length: GRID_H }, () => Array(GRID_W).fill(0));
   if (missionIndex === 0) {
-    // Cumeada e ravina no setor ocidental; pequenas plataformas na floresta norte.
-    for (let y = 11; y <= 19; y++) {
-      for (let x = 0; x <= 5; x++) if (grid[y][x] !== 3) elev[y][x] = 1;
+    // 1. INSERÇÃO MILITAR / HELIPORTO (SW): plataforma elevada z = +1
+    for (let y = 22; y <= 28; y++) {
+      for (let x = 1; x <= 9; x++) {
+        elev[y][x] = 1;
+      }
     }
-    for (let x = 3; x <= 10; x++) if (grid[13][x] !== 3) elev[13][x] = 2;
-    for (let y = 1; y <= 4; y++) for (let x = 8; x <= 15; x++) if (grid[y][x] !== 3) elev[y][x] = 1;
-    // Pequena plataforma de observação a leste da clareira.
-    for (let y = 10; y <= 12; y++) for (let x = 25; x <= 28; x++) if (grid[y][x] !== 3) elev[y][x] = 1;
+
+    // 2. SETOR A — FLORESTA NORTE (NW): encosta elevada z = +1 / cumeada z = +2
+    for (let y = 0; y <= 9; y++) {
+      for (let x = 0; x <= 23; x++) {
+        elev[y][x] = (y <= 4 || x <= 5) ? 2 : 1;
+      }
+    }
+    // Transição suave na saída sul da Floresta Norte
+    for (let x = 7; x <= 22; x++) {
+      elev[9][x] = 1;
+    }
+
+    // 3. SETOR B — ACAMPAMENTO MILITAR (NE): planalto elevado z = +2
+    for (let y = 0; y <= 10; y++) {
+      for (let x = 24; x <= 39; x++) {
+        elev[y][x] = 2;
+      }
+    }
+    // Degrau intermédio z = +1 nas rampas de acesso ao Acampamento B
+    elev[11][24] = 1;
+    elev[12][24] = 1;
+    elev[10][34] = 1;
+    elev[11][34] = 1;
+
+    // 4. SETOR C — RAVINA FLORESTAL (W): trincheira profunda z = -2 com ponte em y = 16 (z = 0)
+    for (let y = 11; y <= 20; y++) {
+      for (let x = 3; x <= 6; x++) {
+        elev[y][x] = (y === 16) ? 0 : -2;
+      }
+    }
+
+    // 5. SETOR D — CLAREIRA CENTRAL: cota 0 com 3 crateras táticas (z = -1)
+    [
+      [16, 14],
+      [22, 13],
+      [23, 17]
+    ].forEach(([cx, cy]) => {
+      if (elev[cy] && typeof elev[cy][cx] === "number") elev[cy][cx] = -1;
+    });
+
+    // 6. SETOR E — FLORESTA SUL: depressão lamacenta z = -1 no sul profundo
+    for (let y = 26; y <= 28; y++) {
+      for (let x = 15; x <= 24; x++) {
+        if (grid[y][x] !== 3) elev[y][x] = -1;
+      }
+    }
+
+    // 7. SETOR F — ZONA DE IMPACTO ALIENÍGENA (SE): cratera principal z = -2 / borda z = -1
+    for (let y = 15; y <= 23; y++) {
+      for (let x = 31; x <= 38; x++) {
+        const d = Math.hypot(x - 34, y - 18);
+        if (d <= 2.3) elev[y][x] = -2;
+        else if (d <= 4.1 && grid[y][x] !== 3) elev[y][x] = -1;
+      }
+    }
   } else {
     for (let y = 2; y <= 5; y++) for (let x = 8; x <= 13; x++) if (grid[y][x] !== 3) elev[y][x] = 1;
     for (let y = 20; y <= 25; y++) for (let x = 25; x <= 30; x++) if (grid[y][x] !== 3) elev[y][x] = 1;
@@ -1709,6 +2112,11 @@ function getTileCoverAt(battle, x, y) {
       else if ((t === 1 || t === 4) && best < 1) best = 1;
     }
   }
+  // Crateras no chão oferecem cobertura baixa natural (1)
+  const meta = getTileMeta(battle, x, y);
+  if (meta && meta.terrain === "crater" && best < 1) {
+    best = 1;
+  }
   return best;
 }
 
@@ -1722,9 +2130,10 @@ function startMission(mission, missionIndex = 0) {
   }
 
   const medbayBonusKits = getBuildingLevel("b-medbay");
+  initSheet1FullMapAsset();
   const startPositions = missionIndex === 0
     ? [
-        [4, 26], [5, 26], [4, 27], [6, 27], [7, 26]
+        [4, 25], [5, 25], [4, 26], [6, 26], [7, 25]
       ]
     : [
         [0, 2], [0, 4], [0, 6], [0, 8], [1, 5]
@@ -1752,12 +2161,12 @@ function startMission(mission, missionIndex = 0) {
 
   const enemyPositions = missionIndex === 0
     ? [
-        [13, 6],  // Patrulha na floresta norte
-        [29, 6],  // Guarda o acampamento abandonado
-        [7, 17],  // Patrulha na ravina
-        [20, 15], // Contacto na clareira central
-        [24, 25], // Patrulha na floresta sul
-        [36, 24]  // Defesa junto à zona de aterragem
+        [13, 6],  // Patrulha na rota norte (Setor A)
+        [29, 6],  // Guarda o acampamento abandonado (Setor B)
+        [7, 16],  // Cabeceira leste da ponte da ravina (Setor C)
+        [20, 15], // Contacto na clareira central (Setor D)
+        [24, 23], // Patrulha na rota sul (Setor E)
+        [35, 22]  // Defesa junto à cratera de impacto (Setor F)
       ]
     : [
         [10, 2], [11, 4], [10, 6], [12, 8], [11, 10], [12, 5]
@@ -1796,7 +2205,7 @@ function startMission(mission, missionIndex = 0) {
           id: "hostage-01",
           name: "CABO RUI SANTOS",
           role: "Reconhecimento",
-          x: 18,
+          x: 17,
           y: 14,
           hp: 65,
           maxHp: 85,
@@ -1847,6 +2256,7 @@ function startMission(mission, missionIndex = 0) {
   };
 
   state.battle.elevation = createMissionElevation(missionIndex, state.battle.grid);
+  state.battle.terrainMeta = createMissionTerrainMeta(missionIndex, state.battle.grid, state.battle.elevation);
   goToScreen("tactical");
 }
 
@@ -2006,9 +2416,14 @@ function estimateUnitDamage(unit, target) {
 
 function calculateHitChance(unit, target, battle) {
   if (!unit || !target) return 0;
+  if (battle && !hasLineOfSight3D(battle, unit.x, unit.y, target.x, target.y)) {
+    return 0;
+  }
   const dist = Math.abs(unit.x - target.x) + Math.abs(unit.y - target.y);
   const cmdBonus = getBuildingLevel("b-command") * 4;
-  let chance = (unit.aim || 75) + cmdBonus - dist * 3;
+  const maxSight = getUnitSightRange(unit, battle);
+  const effectiveDist = Math.max(0, dist - Math.max(0, maxSight - 9));
+  let chance = (unit.aim || 75) + cmdBonus - effectiveDist * 3;
 
   const cover = getTileCoverAt(battle, target.x, target.y);
   if (!unit.hunker && !unit.crouched) {
@@ -2019,10 +2434,10 @@ function calculateHitChance(unit, target, battle) {
     chance += 4;
   }
 
-  // Vantagem de altitude 2.5D (terreno elevado dá +8% por nível)
+  // Vantagem real de altitude V2 (+15% por nível acima, -10% por nível abaixo)
   const elevDiff = getTileElevation(battle, unit.x, unit.y) - getTileElevation(battle, target.x, target.y);
-  if (elevDiff > 0) chance += Math.min(16, elevDiff * 8);
-  else if (elevDiff < 0) chance += Math.max(-10, elevDiff * 5);
+  if (elevDiff > 0) chance += Math.min(25, elevDiff * 15);
+  else if (elevDiff < 0) chance += Math.max(-20, elevDiff * 10);
 
   if (isInSmoke(battle, target.x, target.y)) chance -= 25;
   if (isInSmoke(battle, unit.x, unit.y)) chance -= 15;
@@ -2128,20 +2543,17 @@ function getIsoMetrics(canvas, ignoreBattlePan = false) {
   const b = state.battle;
   const zoom = getBattleZoom(b);
 
-  // Escala base tática (estilo XCOM / Gears Tactics):
-  // tiles grandes durante o combate; a vista geral é ativada pelo botão MAPA
-  // através de um zoom reduzido, sem encolher permanentemente a grelha.
   const tacticalTileW = Math.max(28, Math.min(42, w / 10.5));
   const baseTileW = tacticalTileW;
-  const tileW = Math.max(6, baseTileW * zoom);
-  const tileH = tileW * 0.5;
+  const tileW = Math.max(6, baseTileW * zoom * (ISO_CONFIG.tileScaleX || 1.0));
+  const tileH = Math.max(3, (baseTileW * 0.5) * zoom * (ISO_CONFIG.tileScaleY || 1.0));
   const wallH = Math.max(3, tileH * 1.05);
   const boardPixelH = (GRID_W + GRID_H) * tileH * 0.5;
 
-  // Mantém a origem do mapa completa; a câmara tática mostra uma zona próxima
-  // e o botão MAPA afasta para a vista geral dos 40x30 tiles.
-  const baseOriginX = w * 0.5 + (GRID_H - GRID_W) * (tileW * 0.25);
-  const baseOriginY = (h - boardPixelH) * 0.5 + tileH * 0.5;
+  const calibOx = (ISO_CONFIG.originX || 0) * zoom;
+  const calibOy = (ISO_CONFIG.originY || 0) * zoom;
+  const baseOriginX = w * 0.5 + (GRID_H - GRID_W) * (tileW * 0.25) + calibOx;
+  const baseOriginY = (h - boardPixelH) * 0.5 + tileH * 0.5 + calibOy;
   const panX = (!ignoreBattlePan && b && typeof b.panX === "number") ? b.panX : 0;
   const panY = (!ignoreBattlePan && b && typeof b.panY === "number") ? b.panY : 0;
 
@@ -2154,7 +2566,7 @@ function getIsoMetrics(canvas, ignoreBattlePan = false) {
 }
 
 function getElevationStepPx(m) {
-  return Math.max(2, Math.round(m.tileH * 0.42));
+  return Math.max(2, Math.round(m.tileH * 0.44 * (ISO_CONFIG.zStepScale || 1.0)));
 }
 
 function worldToIso(gx, gy, battle, m, elevOverride = null) {
@@ -2171,8 +2583,8 @@ function worldToIso(gx, gy, battle, m, elevOverride = null) {
 function isoToWorld(px, py, battle, m) {
   const hw = m.tileW * 0.5;
   const hh = m.tileH * 0.5;
-  // Picking 2.5D: verifica primeiro os níveis mais altos para que cliques em plataformas elevadas sejam exatos
-  for (let testElev = 2; testElev >= 0; testElev--) {
+  // Picking 2.5D completo: testa de z = +2 até z = -2 para planaltos, crateras e ravina
+  for (let testElev = 2; testElev >= -2; testElev--) {
     const adjustedPy = py + testElev * getElevationStepPx(m);
     const u = (px - m.originX) / hw;
     const v = (adjustedPy - m.originY) / hh;
@@ -3003,91 +3415,123 @@ function drawClippedGroundTile(ctx, sx, sy, w, h, fallbackColor, tilePath, gx = 
   return true;
 }
 
+function isFullMapBackgroundActive() {
+  if (!ozSheet1FullMap.loaded || !ozSheet1FullMap.image) return false;
+  if (ISO_CONFIG.bgMode === "procedural") return false;
+  return true;
+}
+
 function drawIsoTerrainColumn(ctx, sx, sy, w, h, elev, surfaceType, gx, gy, canMoveHere, isMoveMode, smokeHere, coverAtMoveTile) {
   const hw = w * 0.5;
   const hh = h * 0.5;
-  const stepPx = Math.max(2, Math.round(h * 0.48));
+  const stepPx = Math.max(2, Math.round(h * 0.44 * (ISO_CONFIG.zStepScale || 1.0)));
   const hash = ((gx * 73 + gy * 37 + (gx ^ gy) * 13) % 29);
+  const battle = state.battle;
+  const tileMeta = getTileMeta(battle, gx, gy);
+  const useSheet1Img = isFullMapBackgroundActive();
 
-  // Mostrar apenas as faces expostas: tiles vizinhos à mesma altura
-  // partilham a plataforma e não devem criar uma parede em forma de escada.
-  if (elev > 0) {
-    const depthPx = elev * stepPx;
-    const battle = state.battle;
-    const leftNeighbor = gx > 0 ? getTileElevation(battle, gx - 1, gy) : 0;
-    const rightNeighbor = gy > 0 ? getTileElevation(battle, gx, gy - 1) : 0;
+  if (!useSheet1Img) {
+    const frontLeftElev = gy + 1 < GRID_H ? getTileElevation(battle, gx, gy + 1) : Math.min(0, elev);
+    const frontRightElev = gx + 1 < GRID_W ? getTileElevation(battle, gx + 1, gy) : Math.min(0, elev);
+    const backLeftElev = gx > 0 ? getTileElevation(battle, gx - 1, gy) : elev;
+    const backRightElev = gy > 0 ? getTileElevation(battle, gx, gy - 1) : elev;
 
-    if (leftNeighbor < elev) {
+    // Faces frontais expostas (quando o tile atual está acima dos vizinhos frontais)
+    if (elev > frontLeftElev) {
+      const depthPx = (elev - frontLeftElev) * stepPx;
       ctx.beginPath();
       ctx.moveTo(sx - hw, sy);
       ctx.lineTo(sx, sy + hh);
       ctx.lineTo(sx, sy + hh + depthPx);
       ctx.lineTo(sx - hw, sy + depthPx);
       ctx.closePath();
-      ctx.fillStyle = surfaceType === "rock_ridge" ? "#3b3833" : "#2d353a";
+      ctx.fillStyle = tileMeta.cliff ? "#474038" : surfaceType === "rock_ridge" ? "#3b3833" : "#2d353a";
       ctx.fill();
     }
 
-    if (rightNeighbor < elev) {
+    if (elev > frontRightElev) {
+      const depthPx = (elev - frontRightElev) * stepPx;
       ctx.beginPath();
       ctx.moveTo(sx + hw, sy);
       ctx.lineTo(sx, sy + hh);
       ctx.lineTo(sx, sy + hh + depthPx);
       ctx.lineTo(sx + hw, sy + depthPx);
       ctx.closePath();
-      ctx.fillStyle = surfaceType === "rock_ridge" ? "#24221f" : "#1d2327";
+      ctx.fillStyle = tileMeta.cliff ? "#2b2621" : surfaceType === "rock_ridge" ? "#24221f" : "#1d2327";
       ctx.fill();
     }
-  }
 
-  // Paleta de materiais militares coerentes com variação natural (fallback se imagem ainda não carregou)
-  const palette = {
-    forest_ground: ["#243827", "#29402c", "#213324"],
-    dirt_road: ["#4b3c2b", "#534330", "#443627"],
-    dirt_path: ["#3d3427", "#443a2c", "#372f23"],
-    rock_ridge: ["#3d4248", "#464c52", "#35393e"],
-    asphalt_road: ["#22272f", "#272d36", "#1e232a"],
-    concrete_sidewalk: ["#4a535e", "#525c68", "#424a54"],
-    industrial_yard: ["#2e353e", "#353d47", "#282e36"],
-    tactical_earth: ["#2b332c", "#313a32", "#262d27"]
-  };
-  const pair = palette[surfaceType] || palette.tactical_earth;
-  const baseFill = pair[hash % pair.length];
-
-  const tilePath = resolveGroundTilePath(state.battle, gx, gy, surfaceType);
-  const drewSpriteTile = drawClippedGroundTile(ctx, sx, sy, w, h, baseFill, tilePath, gx, gy);
-
-  if (!drewSpriteTile) {
-    if (surfaceType === "asphalt_road") {
-      ctx.strokeStyle = "rgba(15, 23, 42, 0.5)";
-      ctx.lineWidth = 1.1;
+    // Paredes interiores de depressão (crateras e ravina z < 0)
+    if (elev < 0 && backLeftElev > elev) {
+      const rimPx = (backLeftElev - elev) * stepPx;
       ctx.beginPath();
-      ctx.moveTo(sx - hw * 0.45, sy - hh * 0.1);
-      ctx.lineTo(sx + hw * 0.25, sy + hh * 0.35);
-      ctx.stroke();
-    } else if (surfaceType === "dirt_road" || surfaceType === "dirt_path") {
-      ctx.strokeStyle = "rgba(38, 26, 15, 0.38)";
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(sx - hw * 0.5, sy - hh * 0.18);
-      ctx.lineTo(sx + hw * 0.45, sy + hh * 0.28);
-      ctx.stroke();
-    } else if (hash < 10) {
-      ctx.strokeStyle = "rgba(122, 188, 92, 0.48)";
-      ctx.lineWidth = 1.25;
-      ctx.beginPath();
-      ctx.moveTo(sx - 4.5, sy + 1.5);
-      ctx.lineTo(sx - 6.5, sy - 4.2);
-      ctx.moveTo(sx + 2.0, sy + 1.8);
-      ctx.lineTo(sx + 4.2, sy - 3.8);
-      ctx.stroke();
+      ctx.moveTo(sx - hw, sy);
+      ctx.lineTo(sx, sy - hh);
+      ctx.lineTo(sx, sy - hh - rimPx);
+      ctx.lineTo(sx - hw, sy - rimPx);
+      ctx.closePath();
+      ctx.fillStyle = tileMeta.terrain === "alien" ? "#2a2033" : "#26211c";
+      ctx.fill();
     }
-  }
+    if (elev < 0 && backRightElev > elev) {
+      const rimPx = (backRightElev - elev) * stepPx;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - hh);
+      ctx.lineTo(sx + hw, sy);
+      ctx.lineTo(sx + hw, sy - rimPx);
+      ctx.lineTo(sx, sy - hh - rimPx);
+      ctx.closePath();
+      ctx.fillStyle = tileMeta.terrain === "alien" ? "#1e1626" : "#1c1814";
+      ctx.fill();
+    }
 
-  // Perspetiva atmosférica e iluminação direcional suave do topo-esquerdo para baixo-direito
-  const lightAlpha = Math.max(0, 0.03 - (gx + gy) * 0.0012);
-  if (lightAlpha > 0) {
-    drawIsoDiamond(ctx, sx, sy, w + 1.4, h + 1.0, `rgba(226, 240, 255, ${lightAlpha.toFixed(4)})`, null, 0);
+    // Paleta de materiais militares coerentes com variação natural
+    const palette = {
+      forest_ground: ["#243827", "#29402c", "#213324"],
+      dirt_road: ["#4b3c2b", "#534330", "#443627"],
+      dirt_path: ["#3d3427", "#443a2c", "#372f23"],
+      rock_ridge: ["#3d4248", "#464c52", "#35393e"],
+      asphalt_road: ["#22272f", "#272d36", "#1e232a"],
+      concrete_sidewalk: ["#4a535e", "#525c68", "#424a54"],
+      industrial_yard: ["#2e353e", "#353d47", "#282e36"],
+      tactical_earth: ["#2b332c", "#313a32", "#262d27"]
+    };
+    const pair = palette[surfaceType] || palette.tactical_earth;
+    const baseFill = pair[hash % pair.length];
+
+    const tilePath = resolveGroundTilePath(battle, gx, gy, surfaceType);
+    const drewSpriteTile = drawClippedGroundTile(ctx, sx, sy, w, h, baseFill, tilePath, gx, gy);
+
+    if (!drewSpriteTile) {
+      if (tileMeta.terrain === "bridge") {
+        drawIsoDiamond(ctx, sx, sy, w * 0.96, h * 0.96, "#5c4328", "#8c673e", 1.1);
+      } else if (tileMeta.terrain === "helipad") {
+        drawIsoDiamond(ctx, sx, sy, w * 0.98, h * 0.98, "#333c47", "rgba(250, 204, 21, 0.35)", 0.9);
+      } else if (tileMeta.terrain === "alien") {
+        drawIsoDiamond(ctx, sx, sy, w * 0.98, h * 0.98, "#291d36", "rgba(192, 132, 252, 0.25)", 0.8);
+      } else if (surfaceType === "dirt_road" || surfaceType === "dirt_path") {
+        ctx.strokeStyle = "rgba(38, 26, 15, 0.38)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(sx - hw * 0.5, sy - hh * 0.18);
+        ctx.lineTo(sx + hw * 0.45, sy + hh * 0.28);
+        ctx.stroke();
+      }
+    }
+
+    // Marcação sutil de rampa transitável
+    if (tileMeta.ramp && w >= 16) {
+      drawIsoDiamond(ctx, sx, sy, w * 0.72, h * 0.72, "rgba(250, 204, 21, 0.08)", "rgba(250, 204, 21, 0.26)", 0.8);
+    }
+
+    // Perspetiva atmosférica e iluminação direcional suave
+    const lightAlpha = Math.max(0, 0.03 - (gx + gy) * 0.0012);
+    if (lightAlpha > 0) {
+      drawIsoDiamond(ctx, sx, sy, w + 1.4, h + 1.0, `rgba(226, 240, 255, ${lightAlpha.toFixed(4)})`, null, 0);
+    }
+  } else if (battle && battle.calibOpen && w >= 10) {
+    // Grelha fina de calibração sobre a imagem da Folha 1
+    drawIsoDiamond(ctx, sx, sy, w, h, null, "rgba(78, 242, 161, 0.18)", 0.65);
   }
 
   // Fumo tático
@@ -3095,10 +3539,10 @@ function drawIsoTerrainColumn(ctx, sx, sy, w, h, elev, surfaceType, gx, gy, canM
     drawIsoDiamond(ctx, sx, sy, w * 0.96, h * 0.96, "rgba(203, 213, 225, 0.38)", "rgba(241, 245, 249, 0.55)", 1.0);
   }
 
-  // Grelha oculta durante combate normal; posições de movimento apenas quando selecionado e em modo mover
+  // Posições de movimento válido (respeitando cotas, rampas e escarpas)
   if (canMoveHere) {
-    const moveFill = isMoveMode ? "rgba(56, 189, 248, 0.24)" : "rgba(78, 242, 161, 0.14)";
-    const moveStroke = isMoveMode ? "rgba(125, 211, 252, 0.88)" : "rgba(78, 242, 161, 0.55)";
+    const moveFill = isMoveMode ? "rgba(56, 189, 248, 0.26)" : "rgba(78, 242, 161, 0.16)";
+    const moveStroke = isMoveMode ? "rgba(125, 211, 252, 0.92)" : "rgba(78, 242, 161, 0.60)";
     drawIsoDiamond(ctx, sx, sy, w * 0.92, h * 0.92, moveFill, null, 0);
     drawTacticalCornerBrackets(ctx, sx, sy, w, h, moveStroke, isMoveMode ? 1.8 : 1.2);
 
@@ -4456,6 +4900,7 @@ function _renderBattleInner(b) {
               <button type="button" id="iso-pan-down" style="background:rgba(15,23,42,0.92);color:#cbd5e1;border:1px solid rgba(148,163,184,0.28);border-radius:4px;padding:2px 5px;font-size:0.6rem;cursor:pointer;">▼</button>
               <button type="button" id="iso-pan-right" style="background:rgba(15,23,42,0.92);color:#cbd5e1;border:1px solid rgba(148,163,184,0.28);border-radius:4px;padding:2px 5px;font-size:0.6rem;cursor:pointer;">▶</button>
               <button type="button" id="iso-fullscreen-btn" title="Alternar Ecrã Inteiro" style="background:rgba(15,23,42,0.92);color:#4ef2a1;border:1px solid rgba(78,242,161,0.42);border-radius:4px;padding:2px 6px;font-size:0.62rem;font-weight:700;cursor:pointer;">⛶</button>
+              <button type="button" id="iso-calib-toggle-btn" title="Calibrador Isométrico Tátil" style="background:rgba(15,23,42,0.92);color:#38bdf8;border:1px solid rgba(56,189,248,0.45);border-radius:4px;padding:2px 6px;font-size:0.6rem;font-weight:700;cursor:pointer;">🎯 CAL</button>
             </div>
           </div>
           <span id="oz-xcom-turn-pill" class="oz-xcom-turn-badge"></span>
@@ -4490,6 +4935,14 @@ function _renderBattleInner(b) {
       if (panDownBtn) panDownBtn.addEventListener("click", (ev) => { ev.stopPropagation(); nudgePan(0, -40); });
       const fsIsoBtn = topHud.querySelector("#iso-fullscreen-btn");
       if (fsIsoBtn) fsIsoBtn.addEventListener("click", (ev) => { ev.stopPropagation(); toggleGameFullscreen(); });
+      const calibBtn = topHud.querySelector("#iso-calib-toggle-btn");
+      if (calibBtn) {
+        calibBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          b.calibOpen = !b.calibOpen;
+          renderBattle();
+        });
+      }
       if (collapseBtn) {
         collapseBtn.addEventListener("click", (ev) => {
           ev.stopPropagation();
@@ -4604,10 +5057,15 @@ function _renderBattleInner(b) {
       const eHpPct = Math.max(0, Math.min(100, Math.round((activeTargetEnemy.hp / Math.max(1, activeTargetEnemy.maxHp)) * 100)));
       const cov = getTileCoverAt(b, activeTargetEnemy.x, activeTargetEnemy.y);
       const covLabel = cov === 2 ? "ALTA" : cov === 1 ? "BAIXA" : "EXPOSTO";
-      const canFireNow = Boolean(activeShooterUnit && activeShooterUnit.hp > 0 && activeShooterUnit.ap >= 1 && activeShooterUnit.ammo > 0);
+      const hasLos = activeShooterUnit ? hasLineOfSight3D(b, activeShooterUnit.x, activeShooterUnit.y, activeTargetEnemy.x, activeTargetEnemy.y) : true;
+      const canFireNow = Boolean(activeShooterUnit && activeShooterUnit.hp > 0 && activeShooterUnit.ap >= 1 && activeShooterUnit.ammo > 0 && hasLos);
       const chance = canFireNow ? calculateHitChance(activeShooterUnit, activeTargetEnemy, b) : null;
       const estDmg = canFireNow ? estimateUnitDamage(activeShooterUnit, activeTargetEnemy) : null;
-      const hitClass = chance === null ? "" : chance >= 70 ? "hit-high" : chance >= 45 ? "hit-mid" : "hit-low";
+      const hitClass = !hasLos ? "hit-low" : chance === null ? "" : chance >= 70 ? "hit-high" : chance >= 45 ? "hit-mid" : "hit-low";
+      const targetZ = getTileElevation(b, activeTargetEnemy.x, activeTargetEnemy.y);
+      const shooterZ = activeShooterUnit ? getTileElevation(b, activeShooterUnit.x, activeShooterUnit.y) : 0;
+      const dz = shooterZ - targetZ;
+      const altBadge = !activeShooterUnit ? `Z:${targetZ >= 0 ? "+" + targetZ : targetZ}` : dz > 0 ? `+${dz} ALT (+${Math.min(25, dz * 15)}%)` : dz < 0 ? `${dz} ALT (${Math.max(-20, dz * 10)}%)` : `COTA ${targetZ >= 0 ? "+" + targetZ : targetZ}`;
 
       combatCard.innerHTML = `
         <div class="oz-combat-header">
@@ -4622,7 +5080,7 @@ function _renderBattleInner(b) {
         <div class="oz-combat-metrics">
           <div>
             <span class="oz-combat-metric-lbl">PRECISÃO</span>
-            <span class="oz-combat-metric-val ${hitClass}">${chance !== null ? `${chance}%` : "--%"}</span>
+            <span class="oz-combat-metric-val ${hitClass}">${!hasLos ? "BLOQ." : chance !== null ? `${chance}%` : "--%"}</span>
           </div>
           <div>
             <span class="oz-combat-metric-lbl">DANO EST.</span>
@@ -4633,8 +5091,8 @@ function _renderBattleInner(b) {
             <span class="oz-combat-metric-val">${covLabel}</span>
           </div>
           <div>
-            <span class="oz-combat-metric-lbl">ATIRADOR</span>
-            <span class="oz-combat-metric-val">${activeShooterUnit ? activeShooterUnit.name.split(" ")[0] : "NENHUM"}</span>
+            <span class="oz-combat-metric-lbl">RELEVO / LOS</span>
+            <span class="oz-combat-metric-val ${!hasLos ? "hit-low" : ""}">${!hasLos ? "SEM LOS" : altBadge}</span>
           </div>
         </div>
       `;
@@ -4805,7 +5263,7 @@ function _renderBattleInner(b) {
             ${getUnitVisualBadge(selUnit, false)}
             <div style="min-width:0;">
               <div class="oz-sel-name">${selUnit.name}</div>
-              <div class="oz-sel-role">${selUnit.role.toUpperCase()} · ${postureName} · ALC ${maxMove}</div>
+              <div class="oz-sel-role">${selUnit.role.toUpperCase()} · ${postureName} · ALC ${maxMove} · ${getTileMeta(b, selUnit.x, selUnit.y).sectorName} (Z${getTileElevation(b, selUnit.x, selUnit.y) >= 0 ? "+" + getTileElevation(b, selUnit.x, selUnit.y) : getTileElevation(b, selUnit.x, selUnit.y)})</div>
             </div>
           </div>
           <div class="oz-sel-vitals">
@@ -5008,9 +5466,9 @@ function handleCellClick(x, y) {
   }
 
   if (selUnit && selUnit.ap >= 1 && b.grid[y][x] !== 3) {
-    const dist = Math.abs(selUnit.x - x) + Math.abs(selUnit.y - y);
-    const maxStep = getUnitMoveRange(selUnit);
-    if (dist > 0 && dist <= maxStep) {
+    const reachableMap = getReachableTiles(b, selUnit);
+    const targetKey = `${x},${y}`;
+    if (reachableMap.has(targetKey)) {
       const prevX = selUnit.x;
       const prevY = selUnit.y;
       const moveType = selUnit.crouched ? "avançou cautelosamente" : "correu";
@@ -5153,6 +5611,10 @@ function fireAtTarget() {
     addBattleLog(`${unit.name} está sem munições! Usa RECARREGAR.`);
     return;
   }
+  if (!hasLineOfSight3D(b, unit.x, unit.y, target.x, target.y)) {
+    addBattleLog(`Linha de visão bloqueada pelo relevo/escarpa entre ${unit.name} e ${target.name}!`);
+    return;
+  }
 
   unit.ap -= 1;
   unit.ammo -= 1;
@@ -5290,7 +5752,7 @@ function endPlayerTurn() {
         for (const [nx, ny] of candidates) {
           if (nx === en.x && ny === en.y) continue;
           if (nx < 0 || nx >= GRID_W || ny < 0 || ny >= GRID_H) continue;
-          if (b.grid[ny][nx] === 3) continue;
+          if (!canStepBetweenCells(b, en.x, en.y, nx, ny)) continue;
           if (b.units.some((u) => u.x === nx && u.y === ny && u.hp > 0)) continue;
           if (b.enemies.some((other) => other.id !== en.id && other.x === nx && other.y === ny && other.hp > 0)) continue;
           if ((b.hostages || []).some((h) => !h.rescued && h.x === nx && h.y === ny)) continue;
@@ -5313,8 +5775,12 @@ function endPlayerTurn() {
       if (en.hp <= 0) return;
     }
 
+    if (!hasLineOfSight3D(b, en.x, en.y, target.x, target.y)) return;
     const cover = getTileCoverAt(b, target.x, target.y);
+    const eElevDiff = getTileElevation(b, en.x, en.y) - getTileElevation(b, target.x, target.y);
     let eChance = (en.aim || 65) - Math.max(0, Math.abs(en.x - target.x) + Math.abs(en.y - target.y) - 2) * 4;
+    if (eElevDiff > 0) eChance += Math.min(20, eElevDiff * 12);
+    else if (eElevDiff < 0) eChance += Math.max(-18, eElevDiff * 10);
     if (cover === 1) eChance -= target.hunker ? 40 : 25;
     if (cover === 2) eChance -= target.hunker ? 55 : 40;
     if (isInSmoke(b, target.x, target.y)) eChance -= 25;
@@ -6142,9 +6608,29 @@ if (__ozOrigRenderBattleInner) {
 
     // Renderizar a grelha completa 40x30. A câmara e o zoom apenas alteram
     // o enquadramento; nunca cortam setores nem reduzem a área jogável.
+    // Desenhar Folha 1 completa de terreno quando disponível e ativa
+    if (isFullMapBackgroundActive()) {
+      const img = ozSheet1FullMap.image;
+      const pTop = worldToIso(0, 0, b, shakenM, 0);
+      const pRight = worldToIso(GRID_W - 1, 0, b, shakenM, 0);
+      const pBottom = worldToIso(GRID_W - 1, GRID_H - 1, b, shakenM, 0);
+      const pLeft = worldToIso(0, GRID_H - 1, b, shakenM, 0);
+      const minX = pLeft.sx - shakenM.tileW * 0.5;
+      const maxX = pRight.sx + shakenM.tileW * 0.5;
+      const minY = pTop.sy - shakenM.tileH * 0.5;
+      const maxY = pBottom.sy + shakenM.tileH * 0.5;
+      const bgW = (maxX - minX) * (ISO_CONFIG.bgScale || 1.0);
+      const bgH = (maxY - minY) * (ISO_CONFIG.bgScale || 1.0);
+      const bgX = minX + (ISO_CONFIG.bgOffsetX || 0) * shakenM.zoom;
+      const bgY = minY + (ISO_CONFIG.bgOffsetY || 0) * shakenM.zoom;
+      ctx.drawImage(img, bgX, bgY, bgW, bgH);
+    }
+
     const selUnit = getSelectedUnit();
     const selEnemy = getSelectedEnemy();
-    const maxMoveRange = getUnitMoveRange(selUnit);
+    const reachableTiles = (b.phase === "player" && b.mode === "move" && selUnit && selUnit.ap >= 1)
+      ? getReachableTiles(b, selUnit)
+      : null;
     const isForestMission = b.missionIndex === 0;
     const cullX = shakenM.tileW * 3.2;
     const cullY = Math.max(shakenM.tileW * 4.5, shakenM.wallH * 5);
@@ -6157,24 +6643,8 @@ if (__ozOrigRenderBattleInner) {
         const { sx, sy, elev } = worldToIso(gx, gy, b, shakenM);
         if (sx < -cullX || sx > shakenM.w + cullX || sy < -cullY || sy > shakenM.h + cullY) continue;
 
-        const tileType = b.grid[gy][gx];
-        const unitHere = b.units.find((u) => u.x === gx && u.y === gy && u.hp > 0);
-        const enemyHere = b.enemies.find((e) => e.x === gx && e.y === gy && e.hp > 0);
-        const hostageHere = (b.hostages || []).find((h) => !h.rescued && h.x === gx && h.y === gy);
         const smokeHere = isInSmoke(b, gx, gy);
-
-        const distFromSel = selUnit ? Math.abs(selUnit.x - gx) + Math.abs(selUnit.y - gy) : 99;
-        const canMoveHere =
-          b.phase === "player" &&
-          b.mode === "move" &&
-          selUnit &&
-          selUnit.ap >= 1 &&
-          !unitHere &&
-          !enemyHere &&
-          !hostageHere &&
-          tileType !== 3 &&
-          distFromSel > 0 &&
-          distFromSel <= maxMoveRange;
+        const canMoveHere = Boolean(reachableTiles && reachableTiles.has(`${gx},${gy}`));
 
         const surfaceType = getCellTerrainSurface(b, gx, gy);
         const coverAtMoveTile = canMoveHere ? getTileCoverAt(b, gx, gy) : 0;
@@ -6301,7 +6771,28 @@ if (__ozOrigRenderBattleInner) {
     drawBattleVfxLayer(ctx, b, shakenM);
     drawPhase4DynamicAmbientAndParticles(ctx, b, shakenM);
 
+    // Âncoras visuais de calibração (HELIPORTO z+1, PONTE z0, CRATERA z-2)
+    if (b.calibOpen) {
+      const anchors = [
+        { x: 5, y: 25, label: "HELIPORTO (z+1)", color: "#4ef2a1" },
+        { x: 5, y: 16, label: "PONTE (z0)", color: "#38bdf8" },
+        { x: 34, y: 18, label: "CRATERA (z-2)", color: "#f87171" }
+      ];
+      anchors.forEach((anc) => {
+        const pos = worldToIso(anc.x, anc.y, b, shakenM);
+        drawIsoDiamond(ctx, pos.sx, pos.sy, shakenM.tileW * 1.15, shakenM.tileH * 1.15, "rgba(255,255,255,0.12)", anc.color, 2.0);
+        ctx.fillStyle = "rgba(5, 10, 18, 0.88)";
+        ctx.fillRect(pos.sx - 44, pos.sy - shakenM.tileH - 14, 88, 13);
+        ctx.fillStyle = anc.color;
+        ctx.font = "bold 9px monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(anc.label, pos.sx, pos.sy - shakenM.tileH - 5);
+      });
+    }
+
     ctx.restore();
+
+    renderIsoCalibratorPanel(b, canvas.parentElement);
 
     // Manter loop visual ativo enquanto houver animações/partículas/tremor
     const hasActiveAnim =
@@ -6312,4 +6803,126 @@ if (__ozOrigRenderBattleInner) {
       ensureVfxAnimationLoop();
     }
   };
+}
+
+
+function renderIsoCalibratorPanel(battle, hostEl) {
+  if (!hostEl) return;
+  let panel = document.getElementById("oz-iso-calibrator-panel");
+  if (!battle || !battle.calibOpen) {
+    if (panel) panel.style.display = "none";
+    return;
+  }
+
+  if (!panel) {
+    panel = document.createElement("div");
+    panel.id = "oz-iso-calibrator-panel";
+    panel.style.cssText = `
+      position:absolute;
+      top:max(108px, calc(env(safe-area-inset-top) + 104px));
+      left:max(8px, env(safe-area-inset-left));
+      z-index:35;
+      width:min(285px, 84vw);
+      background:rgba(7, 13, 21, 0.94);
+      border:1px solid rgba(56, 189, 248, 0.65);
+      border-left:3px solid #38bdf8;
+      border-radius:8px;
+      padding:8px 10px;
+      color:#f1f5f9;
+      font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size:0.68rem;
+      box-shadow:0 10px 28px rgba(0, 0, 0, 0.72);
+      pointer-events:auto;
+    `;
+    hostEl.appendChild(panel);
+  }
+
+  panel.style.display = "block";
+  const fine = Boolean(battle.calibFine);
+  const pxStep = fine ? 1 : 8;
+  const scaleStep = fine ? 0.01 : 0.05;
+  const bgLabel = ISO_CONFIG.bgMode === "image" ? "FOLHA 1 IMG" : ISO_CONFIG.bgMode === "procedural" ? "2.5D PROC" : "AUTO";
+
+  panel.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(148,163,184,0.25);padding-bottom:4px;margin-bottom:6px;">
+      <b style="color:#38bdf8;">🎯 CALIBRADOR ISOMÉTRICO V2</b>
+      <button type="button" id="oz-cal-close" style="background:#1e293b;color:#f8fafc;border:1px solid rgba(148,163,184,0.35);border-radius:4px;padding:1px 6px;cursor:pointer;">✕</button>
+    </div>
+    <div style="display:flex;gap:4px;margin-bottom:6px;flex-wrap:wrap;">
+      <button type="button" id="oz-cal-step" style="flex:1;background:rgba(56,189,248,0.18);color:#7dd3fc;border:1px solid rgba(56,189,248,0.45);border-radius:4px;padding:3px 5px;font-weight:700;cursor:pointer;">PASSO: ${fine ? "FINO" : "RÁPIDO"}</button>
+      <button type="button" id="oz-cal-bgmode" style="flex:1;background:rgba(78,242,161,0.18);color:#4ef2a1;border:1px solid rgba(78,242,161,0.45);border-radius:4px;padding:3px 5px;font-weight:700;cursor:pointer;">BASE: ${bgLabel}</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr auto auto;gap:4px 6px;align-items:center;">
+      <span>originX: <b>${Math.round(ISO_CONFIG.originX)}</b></span>
+      <button type="button" data-cal-k="originX" data-cal-d="${-pxStep}" style="padding:2px 8px;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:4px;">−</button>
+      <button type="button" data-cal-k="originX" data-cal-d="${pxStep}" style="padding:2px 8px;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:4px;">+</button>
+
+      <span>originY: <b>${Math.round(ISO_CONFIG.originY)}</b></span>
+      <button type="button" data-cal-k="originY" data-cal-d="${-pxStep}" style="padding:2px 8px;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:4px;">−</button>
+      <button type="button" data-cal-k="originY" data-cal-d="${pxStep}" style="padding:2px 8px;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:4px;">+</button>
+
+      <span>tileW: <b>${(ISO_CONFIG.tileScaleX || 1).toFixed(2)}x</b></span>
+      <button type="button" data-cal-k="tileScaleX" data-cal-d="${-scaleStep}" style="padding:2px 8px;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:4px;">−</button>
+      <button type="button" data-cal-k="tileScaleX" data-cal-d="${scaleStep}" style="padding:2px 8px;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:4px;">+</button>
+
+      <span>tileH: <b>${(ISO_CONFIG.tileScaleY || 1).toFixed(2)}x</b></span>
+      <button type="button" data-cal-k="tileScaleY" data-cal-d="${-scaleStep}" style="padding:2px 8px;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:4px;">−</button>
+      <button type="button" data-cal-k="tileScaleY" data-cal-d="${scaleStep}" style="padding:2px 8px;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:4px;">+</button>
+
+      <span>zStep: <b>${(ISO_CONFIG.zStepScale || 1).toFixed(2)}x</b></span>
+      <button type="button" data-cal-k="zStepScale" data-cal-d="${-scaleStep}" style="padding:2px 8px;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:4px;">−</button>
+      <button type="button" data-cal-k="zStepScale" data-cal-d="${scaleStep}" style="padding:2px 8px;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:4px;">+</button>
+    </div>
+    <div style="display:flex;gap:5px;margin-top:7px;">
+      <button type="button" id="oz-cal-copy" style="flex:1;background:#0284c7;color:#fff;border:none;border-radius:4px;padding:4px 6px;font-weight:700;cursor:pointer;">📋 COPIAR</button>
+      <button type="button" id="oz-cal-reset" style="background:#334155;color:#e2e8f0;border:none;border-radius:4px;padding:4px 8px;font-weight:700;cursor:pointer;">REPOR</button>
+    </div>
+  `;
+
+  panel.querySelector("#oz-cal-close")?.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    battle.calibOpen = false;
+    renderBattle();
+  });
+  panel.querySelector("#oz-cal-step")?.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    battle.calibFine = !battle.calibFine;
+    renderBattle();
+  });
+  panel.querySelector("#oz-cal-bgmode")?.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    const modes = ["auto", "image", "procedural"];
+    const nextIdx = (modes.indexOf(ISO_CONFIG.bgMode) + 1) % modes.length;
+    ISO_CONFIG.bgMode = modes[nextIdx];
+    saveIsoConfig();
+    renderBattle();
+  });
+  panel.querySelectorAll("[data-cal-k]").forEach((btn) => {
+    btn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const k = btn.getAttribute("data-cal-k");
+      const d = Number(btn.getAttribute("data-cal-d"));
+      if (k && !Number.isNaN(d)) {
+        const cur = Number(ISO_CONFIG[k] || 0);
+        const next = k.includes("Scale") ? Math.max(0.35, Math.min(2.5, Number((cur + d).toFixed(2)))) : cur + d;
+        ISO_CONFIG[k] = next;
+        saveIsoConfig();
+        renderBattle();
+      }
+    });
+  });
+  panel.querySelector("#oz-cal-copy")?.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    const txt = `const ISO_CONFIG = ${JSON.stringify(ISO_CONFIG, null, 2)};`;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).catch(() => {});
+    }
+    addBattleLog("ISO_CONFIG copiado para a área de transferência.");
+  });
+  panel.querySelector("#oz-cal-reset")?.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    ISO_CONFIG = { ...DEFAULT_ISO_CONFIG };
+    saveIsoConfig();
+    renderBattle();
+  });
 }
